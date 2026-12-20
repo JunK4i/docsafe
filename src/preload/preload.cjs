@@ -1,0 +1,21 @@
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
+
+async function call(channel, ...args) {
+  const r = await ipcRenderer.invoke(channel, ...args);
+  if (!r.ok) throw new Error(r.error);
+  return r.value;
+}
+
+contextBridge.exposeInMainWorld('api', {
+  pickFiles: (kind, multiple = true) => call('pick-files', { kind, multiple }),
+  describeFiles: (paths) => call('describe-files', paths),
+  pickFolder: (defaultPath) => call('pick-folder', defaultPath),
+  pathForFile: (file) => webUtils.getPathForFile(file),
+  run: (tool, args) => call('run-tool', tool, args),
+  readFile: (p) => call('read-file', p),
+  saveImages: (args) => call('save-images', args),
+  saveFlattenedPdf: (args) => call('save-flattened-pdf', args),
+  showInFolder: (p) => call('show-in-folder', p),
+  openRepo: () => call('open-repo'),
+  capabilities: () => call('capabilities'),
+});

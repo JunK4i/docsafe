@@ -1,0 +1,162 @@
+import { app, BrowserWindow, ipcMain, dialog, shell, session, Menu } from 'electron';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { mergePdfs, splitPdf, compressPdf, imagesToPdf, pdfFromJpegPages } from './tools/pdf.mjs';
+import { compressImages } from './tools/image.mjs';
+import { wordToPdf, pdfToWord, findLibreOffice } from './tools/convert.mjs';
+import { stem, writeUnique } from './tools/util.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const REPO_URL = 'https://github.com/JunK4i/local-file-helper';
+
+// ---------- Privacy lock-down ----------
+// The app never needs the network. Every request that is not a local file, data: or blob:
+// URL is cancelled, for every window, so no document content can leave the machine.
+// Chromium background services that could phone home are switched off before startup.
+for (const sw of ['disable-background-networking', 'disable-component-update', 'disable-domain-reliability', 'no-pings', 'disable-sync', 'metrics-recording-only']) {
+  app.commandLine.appendSwitch(sw);
+}
+app.commandLine.appendSwitch('disable-features', 'SpellcheckService,AutofillServerCommunication,OptimizationHints,MediaRouter');
+
+function blockNetwork(ses) {
+  // No spell-check dictionary downloads.
+  ses.setSpellCheckerEnabled(false);
+  ses.setSpellCheckerDictionaryDownloadURL('file:///nonexistent/');
+  ses.webRequest.onBeforeRequest((details, callback) => {
+    const ok = /^(file|data|blob|devtools|chrome-extension):/i.test(details.url);
+    if (!ok) console.warn(`[blocked network request] ${details.url}`);
+    callback({ cancel: !ok });
+  });
+  ses.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
+  ses.setPermissionCheckHandler(() => false);
+}
+
+app.on('web-contents-created', (_e, contents) => {
+  contents.on('will-navigate', (e) => e.preventDefault());
+  contents.on('will-attach-webview', (e) => e.preventDefault());
+  contents.setWindowOpenHandler(() => ({ action: 'deny' }));
+});
+
+let win;
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1120,
+    height: 760,
+    minWidth: 860,
+    minHeight: 600,
+    title: 'Local File Helper',
+    backgroundColor: '#f6f7f9',
+    icon: path.join(here, '../../build/icon.png'),
+    webPreferences: {
+      preload: path.join(here, '../preload/preload.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      spellcheck: false,
+    },
+  });
+  win.loadFile(path.join(here, '../renderer/index.html'));
+}
+
+// ---------- Word -> PDF printing in a hidden, offline, script-free window ----------
+async function htmlToPdf(html) {
+  const printer = new BrowserWindow({
+    show: false,
+    webPreferences: { javascript: false, sandbox: true, contextIsolation: true },
+  });
+  try {
+    await printer.loadURL(`data:text/html;charset=utf-8;base64,${Buffer.from(html).toString('base64')}`);
+    return await printer.webContents.printToPDF({ pageSize: 'A4', printBackground: true, preferCSSPageSize: true });
+  } finally {
+    printer.destroy();
+  }
+}
+
+// ---------- IPC ----------
+const FILTERS = {
+  pdf: [{ name: 'PDF', extensions: ['pdf'] }],
+  pdfOrImage: [{ name: 'PDF or image', extensions: ['pdf', 'jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'tif', 'tiff', 'heic', 'avif'] }],
+  image: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'tif', 'tiff', 'heic', 'avif'] }],
+  office: [{ name: 'Documents', extensions: ['docx', 'doc', 'odt', 'rtf', 'pptx', 'ppt', 'xlsx', 'xls', 'odp', 'ods', 'txt'] }],
+};
+
+async function describe(paths) {
+  return Promise.all(
+    paths.map(async (p) => {
+      const st = await fs.stat(p).catch(() => null);
+      return { path: p, name: path.basename(p), size: st?.size ?? 0 };
+    }),
+  );
+}
+
+function handle(channel, fn) {
+  ipcMain.handle(channel, async (_e, ...args) => {
+    try {
+      return { ok: true, value: await fn(...args) };
+    } catch (err) {
+      console.error(err);
+      return { ok: false, error: err?.message ?? String(err) };
+    }
+  });
+}
+
+handle('pick-files', async ({ kind, multiple = true }) => {
+  const r = await dialog.showOpenDialog(win, {
+    properties: ['openFile', ...(multiple ? ['multiSelections'] : [])],
+    filters: FILTERS[kind] ?? [],
+  });
+  return r.canceled ? [] : describe(r.filePaths);
+});
+
+handle('describe-files', (paths) => describe(paths));
+
+handle('pick-folder', async (defaultPath) => {
+  const r = await dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'], defaultPath });
+  return r.canceled ? null : r.filePaths[0];
+});
+
+handle('show-in-folder', (p) => shell.showItemInFolder(p));
+handle('open-repo', () => shell.openExternal(REPO_URL));
+handle('capabilities', () => ({ libreOffice: Boolean(findLibreOffice()), version: app.getVersion() }));
+
+const TOOLS = {
+  merge: (a) => mergePdfs(a),
+  split: (a) => splitPdf(a),
+  compressPdf: (a) => compressPdf(a),
+  compressImage: (a) => compressImages(a),
+  imagesToPdf: (a) => imagesToPdf(a),
+  wordToPdf: (a) => wordToPdf({ ...a, htmlToPdf }),
+  pdfToWord: (a) => pdfToWord(a),
+};
+handle('run-tool', async (name, args) => {
+  const tool = TOOLS[name];
+  if (!tool) throw new Error(`Unknown tool ${name}`);
+  return tool(args);
+});
+
+// Used by the renderer, which rasterises PDF pages with pdf.js (PDF to images, "flatten" compression).
+handle('read-file', async (p) => {
+  const buf = await fs.readFile(p);
+  return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+});
+handle('save-images', async ({ outDir, base, images }) => {
+  const saved = [];
+  for (const { name, ext, data } of images) saved.push(await writeUnique(outDir, `${base}-${name}`, ext, Buffer.from(data)));
+  return saved;
+});
+handle('save-flattened-pdf', async ({ outDir, source, pages }) => {
+  const before = (await fs.stat(source)).size;
+  const bytes = await pdfFromJpegPages(pages.map((p) => ({ ...p, jpeg: Buffer.from(p.jpeg) })));
+  const out = await writeUnique(outDir, `${stem(source)}-compressed`, '.pdf', bytes);
+  return { path: out, before, after: bytes.length };
+});
+
+// ---------- App lifecycle ----------
+app.whenReady().then(() => {
+  blockNetwork(session.defaultSession);
+  if (app.isPackaged) Menu.setApplicationMenu(null);
+  createWindow();
+  app.on('activate', () => BrowserWindow.getAllWindows().length === 0 && createWindow());
+});
+app.on('window-all-closed', () => process.platform !== 'darwin' && app.quit());

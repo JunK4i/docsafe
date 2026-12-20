@@ -1,0 +1,76 @@
+{
+  "name": "local-file-helper",
+  "productName": "Local File Helper",
+  "version": "0.1.0",
+  "description": "Offline PDF, photo and document tools. Your files never leave your computer.",
+  "main": "src/main/main.mjs",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.mjs",
+    "test:e2e": "node scripts/e2e-smoke.mjs e2e-out",
+    "dist:win": "electron-builder --win --x64 --publish never"
+  },
+  "dependencies": {
+    "docx": "^9.18.0",
+    "mammoth": "^1.13.1",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^6.5.438",
+    "sharp": "^0.35.6"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "author": "JunK4i",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/JunK4i/local-file-helper.git"
+  },
+  "build": {
+    "appId": "io.github.junk4i.localfilehelper",
+    "productName": "Local File Helper",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "build/icon.png",
+      "package.json",
+      "!**/*.map"
+    ],
+    "asarUnpack": [
+      "**/node_modules/sharp/**/*",
+      "**/node_modules/@img/**/*"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "LocalFileHelper-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "LocalFileHelper-Portable-${version}.${ext}"
+    },
+    "publish": null
+  }
+}

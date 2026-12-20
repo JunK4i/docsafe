@@ -1,0 +1,322 @@
+import { renderPages } from './pdf-render.js';
+
+const IMAGE_EXT = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'tif', 'tiff', 'heic', 'avif'];
+const OFFICE_EXT = ['docx', 'doc', 'odt', 'rtf', 'pptx', 'ppt', 'xlsx', 'xls', 'odp', 'ods', 'txt'];
+
+const TOOLS = [
+  { group: 'PDF' },
+  {
+    id: 'merge', icon: '⧉', title: 'Combine PDFs',
+    desc: 'Join several PDFs into one. You can mix in photos or scans, and set the order with the arrows.',
+    accept: 'pdfOrImage', exts: ['pdf', ...IMAGE_EXT], multiple: true, reorder: true, minFiles: 2,
+    options: [{ key: 'outName', type: 'text', label: 'File name', placeholder: 'combined', help: 'Leave empty to name it after the first file.' }],
+  },
+  {
+    id: 'split', icon: '✂', title: 'Split PDF',
+    desc: 'Break a PDF into separate files, or pull out just the pages you need.',
+    accept: 'pdf', exts: ['pdf'], multiple: false,
+    options: [
+      { key: 'mode', type: 'select', label: 'How to split', value: 'each', choices: [
+        ['each', 'Every page as its own file'], ['every', 'Every N pages'], ['ranges', 'By page ranges (one file per range)'], ['extract', 'Extract selected pages into one file'] ] },
+      { key: 'every', type: 'number', label: 'Pages per file', value: 2, min: 1, showIf: (o) => o.mode === 'every' },
+      { key: 'ranges', type: 'text', label: 'Pages', placeholder: '1-3, 5, 8-', help: 'Use commas between parts. "8-" means page 8 to the end.', showIf: (o) => o.mode === 'ranges' || o.mode === 'extract' },
+    ],
+  },
+  {
+    id: 'compressPdf', icon: '⇲', title: 'Compress PDF',
+    desc: 'Make a PDF smaller by shrinking the photos inside it. Text stays sharp and selectable.',
+    accept: 'pdf', exts: ['pdf'], multiple: true,
+    options: [
+      { key: 'level', type: 'select', label: 'Compression', value: 'balanced', choices: [
+        ['light', 'Light: best quality'], ['balanced', 'Balanced: recommended'], ['strong', 'Strong: smallest with text kept'], ['flatten', 'Maximum: turn pages into images'] ],
+        help: 'Maximum works on any PDF, including scans, but text can no longer be selected or searched.' },
+    ],
+  },
+  { group: 'Photos' },
+  {
+    id: 'compressImage', icon: '▣', title: 'Compress photos',
+    desc: 'Shrink photos for email or upload forms. Location and camera details are removed by default.',
+    accept: 'image', exts: IMAGE_EXT, multiple: true,
+    options: [
+      { key: 'quality', type: 'range', label: 'Quality', value: 75, min: 30, max: 95, help: '75 looks the same to most people and is much smaller.' },
+      { key: 'maxDim', type: 'select', label: 'Resize longest side', value: '2048', choices: [['0', 'Keep original size'], ['3840', '3840 px (4K)'], ['2048', '2048 px'], ['1600', '1600 px'], ['1280', '1280 px'], ['1024', '1024 px'], ['800', '800 px']] },
+      { key: 'format', type: 'select', label: 'Save as', value: 'keep', choices: [['keep', 'Same format as original'], ['jpeg', 'JPG (works everywhere)'], ['webp', 'WebP (smaller)'], ['png', 'PNG']] },
+      { key: 'keepMetadata', type: 'checkbox', label: 'Keep location and camera details', value: false },
+    ],
+  },
+  {
+    id: 'imagesToPdf', icon: '🖼', title: 'Photos to PDF',
+    desc: 'Put photos or scans into one PDF, one per page, in the order shown.',
+    accept: 'image', exts: IMAGE_EXT, multiple: true, reorder: true,
+    options: [
+      { key: 'pageSize', type: 'select', label: 'Page size', value: 'a4', choices: [['a4', 'A4, fitted with margins'], ['image', 'Same size as each photo']] },
+      { key: 'outName', type: 'text', label: 'File name', placeholder: 'photos' },
+    ],
+  },
+  { group: 'Convert' },
+  {
+    id: 'pdfToWord', icon: 'W', title: 'PDF to Word',
+    desc: 'Turn a PDF into an editable Word file. Text, headings and paragraphs come across; complex layouts may need tidying.',
+    accept: 'pdf', exts: ['pdf'], multiple: true, options: [],
+  },
+  {
+    id: 'wordToPdf', icon: '⎙', title: 'Word to PDF',
+    desc: 'Turn Word documents into PDFs.',
+    accept: 'office', exts: OFFICE_EXT, multiple: true, options: [], note: 'wordNote',
+  },
+  {
+    id: 'pdfToImages', icon: '◫', title: 'PDF to images',
+    desc: 'Save each page of a PDF as a picture.',
+    accept: 'pdf', exts: ['pdf'], multiple: true,
+    options: [
+      { key: 'format', type: 'select', label: 'Format', value: 'png', choices: [['png', 'PNG (sharpest)'], ['jpeg', 'JPG (smaller)']] },
+      { key: 'dpi', type: 'select', label: 'Resolution', value: '150', choices: [['96', 'Screen (96 dpi)'], ['150', 'Standard (150 dpi)'], ['300', 'Print (300 dpi)']] },
+    ],
+  },
+];
+
+const $ = (id) => document.getElementById(id);
+const state = { tool: null, files: [], opts: {}, outDir: null, outDirTouched: false, busy: false, caps: { libreOffice: false } };
+
+function fmtSize(n) {
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} KB`;
+  return `${(n / 1024 / 1024).toFixed(1)} MB`;
+}
+function dirOf(p) {
+  const i = Math.max(p.lastIndexOf('\\'), p.lastIndexOf('/'));
+  return i > 0 ? p.slice(0, i) : p;
+}
+function baseName(p) {
+  const name = p.slice(Math.max(p.lastIndexOf('\\'), p.lastIndexOf('/')) + 1);
+  return name.replace(/\.[^.]+$/, '');
+}
+function el(tag, props = {}, ...children) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (k === 'class') e.className = v;
+    else if (v !== undefined && v !== false) e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of children.flat()) if (c != null) e.append(c);
+  return e;
+}
+
+// ---------- Navigation ----------
+function renderNav() {
+  const nav = $('nav');
+  nav.replaceChildren(
+    ...TOOLS.map((t) =>
+      t.group
+        ? el('div', { class: 'nav-group' }, t.group)
+        : el('button', { class: `nav-item${state.tool?.id === t.id ? ' active' : ''}`, onclick: () => selectTool(t.id) }, el('span', { class: 'ico' }, t.icon), t.title),
+    ),
+  );
+}
+
+function selectTool(id) {
+  if (state.busy) return;
+  const tool = TOOLS.find((t) => t.id === id);
+  // Keep files that the new tool also accepts, so you can e.g. compress then convert.
+  state.files = state.files.filter((f) => tool.exts.includes(f.name.split('.').pop().toLowerCase()));
+  if (!tool.multiple) state.files = state.files.slice(0, 1);
+  state.tool = tool;
+  state.opts = Object.fromEntries(tool.options.map((o) => [o.key, o.value ?? '']));
+  $('tool-title').textContent = tool.title;
+  $('tool-desc').textContent = tool.desc;
+  $('accept-hint').textContent = `${tool.multiple ? 'Accepts' : 'One file'}: ${tool.exts.slice(0, 6).map((e) => `.${e}`).join(' ')}${tool.exts.length > 6 ? ' …' : ''}`;
+  $('results').hidden = true;
+  setStatus('');
+  renderNav();
+  renderFiles();
+  renderOptions();
+}
+
+// ---------- Files ----------
+async function addPaths(paths) {
+  const tool = state.tool;
+  const wanted = paths.filter((p) => tool.exts.includes(p.split('.').pop().toLowerCase()));
+  const skipped = paths.length - wanted.length;
+  if (wanted.length) {
+    const described = await window.api.describeFiles(wanted);
+    const known = new Set(state.files.map((f) => f.path));
+    const fresh = described.filter((f) => !known.has(f.path));
+    state.files = tool.multiple ? [...state.files, ...fresh] : fresh.slice(0, 1);
+  }
+  if (!state.outDirTouched && state.files[0]) state.outDir = dirOf(state.files[0].path);
+  $('results').hidden = true;
+  setStatus(skipped ? `Skipped ${skipped} file${skipped > 1 ? 's' : ''} this tool can't use.` : '', Boolean(skipped));
+  renderFiles();
+}
+
+function move(i, d) {
+  const f = state.files;
+  [f[i], f[i + d]] = [f[i + d], f[i]];
+  renderFiles();
+}
+
+function renderFiles() {
+  const { tool, files } = state;
+  $('files').replaceChildren(
+    ...files.map((f, i) =>
+      el('li', {},
+        el('span', { class: 'name', title: f.path }, f.name),
+        el('span', { class: 'size' }, fmtSize(f.size)),
+        tool.reorder ? el('button', { class: 'icon-btn', title: 'Move up', disabled: i === 0, onclick: () => move(i, -1) }, '↑') : null,
+        tool.reorder ? el('button', { class: 'icon-btn', title: 'Move down', disabled: i === files.length - 1, onclick: () => move(i, 1) }, '↓') : null,
+        el('button', { class: 'icon-btn', title: 'Remove', onclick: () => { files.splice(i, 1); renderFiles(); } }, '✕'),
+      ),
+    ),
+  );
+  $('outdir-row').hidden = !files.length;
+  $('outdir').textContent = state.outDir ?? '';
+  $('outdir').title = state.outDir ?? '';
+  updateRun();
+}
+
+function updateRun() {
+  const need = state.tool.minFiles ?? 1;
+  $('run').disabled = state.busy || state.files.length < need;
+  $('run').textContent = state.tool.title;
+}
+
+// ---------- Options ----------
+function renderOptions() {
+  const box = $('options');
+  const fields = state.tool.options
+    .filter((o) => !o.showIf || o.showIf(state.opts))
+    .map((o) => {
+      const id = `opt-${o.key}`;
+      const set = (v) => { state.opts[o.key] = v; if (state.tool.options.some((x) => x.showIf)) renderOptions(); };
+      if (o.type === 'checkbox') {
+        return el('div', { class: 'field check' },
+          el('input', { type: 'checkbox', id, checked: Boolean(state.opts[o.key]), onchange: (e) => set(e.target.checked) }),
+          el('label', { for: id }, o.label));
+      }
+      let input;
+      if (o.type === 'select') {
+        input = el('select', { id, onchange: (e) => set(e.target.value) },
+          o.choices.map(([v, label]) => { const opt = el('option', { value: v }, label); opt.selected = String(state.opts[o.key]) === v; return opt; }));
+      } else if (o.type === 'range') {
+        const out = el('span', {}, String(state.opts[o.key]));
+        input = el('div', { style: 'display:flex;gap:10px;align-items:center' },
+          el('input', { type: 'range', id, min: o.min, max: o.max, value: state.opts[o.key], style: 'flex:1', oninput: (e) => { state.opts[o.key] = Number(e.target.value); out.textContent = e.target.value; } }),
+          out);
+      } else {
+        input = el('input', { type: o.type, id, placeholder: o.placeholder, min: o.min, value: state.opts[o.key], oninput: (e) => { state.opts[o.key] = e.target.value; } });
+      }
+      return el('div', { class: 'field' }, el('label', { for: id }, o.label), input, o.help ? el('div', { class: 'help' }, o.help) : null);
+    });
+  if (state.tool.note === 'wordNote') {
+    fields.push(el('div', { class: 'field', style: 'grid-column: 1 / -1' },
+      el('label', {}, state.caps.libreOffice ? 'Using LibreOffice for best results' : 'Built-in converter'),
+      el('div', { class: 'help' }, state.caps.libreOffice
+        ? 'LibreOffice was found on this computer, so layout, fonts and tables are kept closely. It runs offline in the background. Works for .docx, .doc, .odt, .rtf, PowerPoint and Excel files.'
+        : 'Handles .docx with headings, lists, tables and pictures. For exact layouts, or for .doc, PowerPoint and Excel files, install the free LibreOffice and this app will use it automatically, still fully offline.')));
+  }
+  box.replaceChildren(...fields);
+}
+
+// ---------- Running ----------
+function setStatus(text, isError = false, spinning = false) {
+  const s = $('status');
+  s.className = `status${isError ? ' err' : ''}`;
+  s.replaceChildren(...(spinning ? [el('span', { class: 'spinner' })] : []), text);
+}
+
+async function runRendererTool(tool, files, opts, outDir) {
+  const results = [];
+  for (const [fi, f] of files.entries()) {
+    const bytes = await window.api.readFile(f.path);
+    const prefix = files.length > 1 ? `File ${fi + 1} of ${files.length}: ` : '';
+    if (tool.id === 'pdfToImages') {
+      const type = opts.format === 'jpeg' ? 'image/jpeg' : 'image/png';
+      const pages = await renderPages(bytes, { dpi: Number(opts.dpi), type, quality: 0.9, onPage: (n, t) => setStatus(`${prefix}rendering page ${n} of ${t}…`, false, true) });
+      const ext = opts.format === 'jpeg' ? '.jpg' : '.png';
+      const pad = String(pages.length).length;
+      const saved = await window.api.saveImages({
+        outDir, base: baseName(f.path),
+        images: pages.map((p, i) => ({ name: `page-${String(i + 1).padStart(pad, '0')}`, ext, data: p.bytes })),
+      });
+      results.push(...saved);
+    } else {
+      const pages = await renderPages(bytes, { dpi: 110, type: 'image/jpeg', quality: 0.6, onPage: (n, t) => setStatus(`${prefix}flattening page ${n} of ${t}…`, false, true) });
+      results.push(await window.api.saveFlattenedPdf({ outDir, source: f.path, pages: pages.map((p) => ({ jpeg: p.bytes, widthPt: p.widthPt, heightPt: p.heightPt })) }));
+    }
+  }
+  return results;
+}
+
+async function run() {
+  const { tool, opts, outDir } = state;
+  const paths = state.files.map((f) => f.path);
+  state.busy = true;
+  updateRun();
+  $('results').hidden = true;
+  setStatus('Working…', false, true);
+  try {
+    let results;
+    if (tool.id === 'pdfToImages' || (tool.id === 'compressPdf' && opts.level === 'flatten')) {
+      results = await runRendererTool(tool, state.files, opts, outDir);
+    } else {
+      const args = { ...opts, outDir };
+      if (tool.multiple) args.files = paths; else args.file = paths[0];
+      if (tool.id === 'compressImage') { args.maxDim = Number(opts.maxDim); args.quality = Number(opts.quality); }
+      if (tool.id === 'split') args.every = Number(opts.every);
+      results = await window.api.run(tool.id, args);
+    }
+    showResults(results);
+    setStatus('');
+  } catch (err) {
+    setStatus(err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ''), true);
+  } finally {
+    state.busy = false;
+    updateRun();
+  }
+}
+
+function showResults(results) {
+  const items = results.map((r) => (typeof r === 'string' ? { path: r } : r));
+  const box = $('results');
+  const total = items.reduce((a, r) => ({ before: a.before + (r.before ?? 0), after: a.after + (r.after ?? 0) }), { before: 0, after: 0 });
+  const shown = items.slice(0, 50);
+  box.replaceChildren(
+    el('h2', {}, `Done: ${items.length} file${items.length > 1 ? 's' : ''} saved` + (total.before ? `, ${pct(total.before, total.after)}` : '')),
+    el('ul', {}, shown.map((r) => el('li', {},
+      el('span', { class: 'name', title: r.path }, r.path.slice(Math.max(r.path.lastIndexOf('\\'), r.path.lastIndexOf('/')) + 1)),
+      r.before ? el('span', { class: `saving${r.after >= r.before ? ' none' : ''}` }, `${fmtSize(r.before)} → ${fmtSize(r.after)}`) : null,
+      el('button', { class: 'secondary small', onclick: () => window.api.showInFolder(r.path) }, 'Show in folder'),
+    ))),
+    ...(items.length > shown.length ? [el('div', { class: 'note' }, `…and ${items.length - shown.length} more in the same folder.`)] : []),
+  );
+  box.hidden = false;
+}
+function pct(before, after) {
+  if (after >= before) return 'already as small as it gets';
+  return `${Math.round((1 - after / before) * 100)}% smaller`;
+}
+
+// ---------- Wiring ----------
+$('browse').addEventListener('click', async () => addPaths((await window.api.pickFiles(state.tool.accept, state.tool.multiple)).map((f) => f.path)));
+$('drop').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('browse').click(); } });
+$('run').addEventListener('click', run);
+$('clear').addEventListener('click', () => { if (state.busy) return; state.files = []; state.outDirTouched = false; $('results').hidden = true; setStatus(''); renderFiles(); });
+$('change-outdir').addEventListener('click', async () => {
+  const dir = await window.api.pickFolder(state.outDir ?? undefined);
+  if (dir) { state.outDir = dir; state.outDirTouched = true; renderFiles(); }
+});
+$('repo').addEventListener('click', () => window.api.openRepo());
+
+const drop = $('drop');
+['dragenter', 'dragover'].forEach((ev) => document.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+document.addEventListener('dragleave', (e) => { if (!e.relatedTarget) drop.classList.remove('over'); });
+document.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); });
+document.addEventListener('drop', (e) => {
+  const paths = [...e.dataTransfer.files].map((f) => window.api.pathForFile(f)).filter(Boolean);
+  if (paths.length && !state.busy) addPaths(paths);
+});
+
+window.api.capabilities().then((caps) => { state.caps = caps; if (state.tool?.note) renderOptions(); });
+selectTool('merge');
+// Small hook for the end-to-end smoke test (scripts/e2e-smoke.mjs).
+window.__lfh = { addPaths, selectTool };
