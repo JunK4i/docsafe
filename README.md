@@ -15,6 +15,8 @@
   <a href="#install">Install guide</a>
   ·
   <a href="#privacy-you-can-verify">Privacy</a>
+  ·
+  <a href="CODE_SIGNING.md">Code signing policy</a>
 </p>
 
 ![Docsafe combining PDFs](docs/screenshot.png)
@@ -89,10 +91,10 @@ Docsafe runs on **Windows 10 and 11 (64-bit)**. Choose whichever download suits 
 
 To uninstall the zip version, just delete the folder.
 
-> **About the SmartScreen warning:** Docsafe isn't code-signed yet, because signing certificates cost
-> hundreds of dollars a year. Windows warns about any unsigned app. The code is fully open, and every
-> release is built automatically from this repository by GitHub Actions, so you can see exactly what
-> went into it.
+> **About the SmartScreen warning:** current builds aren't code-signed yet, so Windows warns about them.
+> Docsafe has applied to [SignPath Foundation](https://signpath.org/) for free code signing, and releases will be
+> signed automatically once that's approved. Every release is built from this repository by GitHub Actions and
+> scanned by VirusTotal, with the report linked in the release notes.
 
 ### Optional: install LibreOffice for best Word → PDF
 Docsafe converts `.docx` on its own. For exact layouts, or for `.doc`, PowerPoint and Excel files, install
@@ -111,6 +113,12 @@ Not having a server is the whole point, so Docsafe enforces it in code:
 - The interface runs **sandboxed** with no direct access to your files or system. It can only call a handful of functions in [`src/preload/preload.cjs`](src/preload/preload.cjs).
 
 Want proof? Unplug your network and use it. Everything still works.
+
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/)
+(application in progress). See the full [code signing policy](CODE_SIGNING.md) for what is signed, who approves
+signing, and the privacy policy.
 
 ## Known limitations
 
