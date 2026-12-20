@@ -5,12 +5,12 @@
 <h1 align="center">Docsafe</h1>
 
 <p align="center">
-  <strong>Private, offline PDF and photo tools for Windows.</strong><br />
+  <strong>Private, offline PDF and photo tools for Windows, macOS and Linux.</strong><br />
   Merge, split, compress, convert, sign and password-protect PDFs, and crop passport photos, without uploading your documents anywhere.
 </p>
 
 <p align="center">
-  <a href="https://github.com/JunK4i/docsafe/releases/latest"><b>⬇ Download for Windows</b></a>
+  <a href="https://github.com/JunK4i/docsafe/releases/latest"><b>⬇ Download for Windows, Mac or Linux</b></a>
   ·
   <a href="https://github.com/JunK4i/docsafe/releases/download/v0.2.0/docsafe-30s-landscape.mp4">Demo video</a>
   ·
@@ -81,9 +81,22 @@ Docsafe saves a file at the exact pixel size and within the file-size limit, alo
 
 ## Install
 
-Docsafe runs on **Windows 10 and 11 (64-bit)**. There are two downloads on the
-[latest release](https://github.com/JunK4i/docsafe/releases/latest). Both are the same app with the same
-features. They only differ in how it gets onto your PC:
+Docsafe runs on **Windows 10 and 11 (64-bit)**, **macOS 12 Monterey or newer** (Apple silicon and Intel)
+and **64-bit Linux**. Every download is on the [latest release](https://github.com/JunK4i/docsafe/releases/latest),
+and every version has the same features.
+
+| You have | Download |
+| --- | --- |
+| Windows | `Docsafe-<version>-win-x64-setup.exe` ([or the portable one](#windows)) |
+| Mac with Apple silicon (M1 or newer) | `Docsafe-<version>-mac-arm64.dmg` |
+| Mac with an Intel processor | `Docsafe-<version>-mac-x64.dmg` |
+| Linux | `Docsafe-<version>-linux-x86_64.AppImage`, or `Docsafe-<version>-linux-amd64.deb` for Ubuntu and Debian |
+
+Not sure which Mac you have? Choose **Apple menu › About This Mac**: it says *Chip: Apple M…* or *Processor: Intel*.
+
+### Windows
+
+There are two Windows downloads. Both are the same app; they only differ in how it gets onto your PC:
 
 | | **Setup** (recommended) | **Portable** |
 | --- | --- | --- |
@@ -97,12 +110,12 @@ features. They only differ in how it gets onto your PC:
 
 Not sure? Pick **Setup**.
 
-### Setup
+#### Setup
 1. Download `Docsafe-<version>-win-x64-setup.exe` from the latest release.
 2. Double-click it. If Windows shows **"Windows protected your PC"**, click **More info → Run anyway** (see the note below).
 3. Choose where to install, click **Install**, then open **Docsafe** from the Start menu.
 
-### Portable
+#### Portable
 1. Download `Docsafe-<version>-win-x64-portable.exe` from the latest release.
 2. Move it somewhere you'll find it again, for example `Documents` or a USB stick.
 3. Double-click it to run Docsafe. If Windows shows **"Windows protected your PC"**, click **More info → Run anyway**.
@@ -114,6 +127,40 @@ To remove the portable version, delete the file. Windows also keeps a small Docs
 > Docsafe has applied to [SignPath Foundation](https://signpath.org/) for free code signing, and releases will be
 > signed automatically once that's approved. Meanwhile, every release is built from this repository by GitHub
 > Actions and [scanned by VirusTotal](#virus-scans).
+
+### macOS
+1. Download the `.dmg` for your Mac from the latest release and open it.
+2. Drag **Docsafe** into the **Applications** folder.
+3. Open Docsafe from Applications. Mac builds aren't notarized by Apple yet, so the first time macOS says it
+   *can't verify* Docsafe. Click **Done**, open **System Settings › Privacy & Security**, scroll down and click
+   **Open Anyway** next to the Docsafe message, then confirm. You only need to do this once.
+
+If macOS instead says Docsafe *is damaged*, it is the same missing notarization. Run this once in Terminal, then open it again:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/Docsafe.app
+```
+
+To remove it, drag Docsafe from Applications to the Bin. Its cache folder is `~/Library/Application Support/Docsafe`.
+
+### Linux
+**AppImage** (any distribution): make it executable, then run it.
+
+```bash
+chmod +x Docsafe-*.AppImage
+```
+
+```bash
+./Docsafe-*.AppImage
+```
+
+Some distributions need `libfuse2` installed to run AppImages (on Ubuntu 22.04 and newer: `sudo apt install libfuse2`).
+
+**Ubuntu / Debian**: install the `.deb`, then open Docsafe from your app menu.
+
+```bash
+sudo apt install ./Docsafe-*.deb
+```
 
 ### Virus scans
 Every download is checked by [VirusTotal](https://www.virustotal.com/), which runs it past about 70 antivirus
@@ -131,7 +178,8 @@ and compare its SHA-256 with the one in the release notes.
 Docsafe converts `.docx` on its own. For exact layouts, or for `.doc`, PowerPoint and Excel files, install
 [LibreOffice](https://www.libreoffice.org/download/download-libreoffice/) (free). Docsafe detects it automatically, no setup needed.
 
-**[⬇ Download LibreOffice](https://www.libreoffice.org/download/download-libreoffice/)** (choose *Windows x86_64*, run the installer, then restart Docsafe).
+**[⬇ Download LibreOffice](https://www.libreoffice.org/download/download-libreoffice/)** (choose the version for your system, install it, then restart Docsafe).
+On Linux you can also install it from your package manager, for example `sudo apt install libreoffice-writer`.
 
 ### Best PDF → Word results: use Microsoft Word
 If you have Microsoft Word (2013 or newer, including Microsoft 365), it gives the closest match to the
@@ -176,7 +224,8 @@ signing, and the privacy policy.
 - [x] OCR for scanned PDFs (offline, with Tesseract)
 - [x] Add or remove PDF passwords, and e-sign
 - [x] Background removal for passport photos
-- [ ] macOS and Linux builds
+- [x] macOS and Linux builds
+- [ ] Notarized macOS builds
 
 Ideas and pull requests are welcome. Please [open an issue](https://github.com/JunK4i/docsafe/issues).
 
@@ -190,7 +239,9 @@ cd docsafe
 npm install
 npm start          # run the app
 npm test           # unit tests for every tool
-npm run dist:win   # build the installer and portable exe into dist/ (run on Windows)
+npm run dist:win   # Windows installer and portable exe into dist/ (run on Windows)
+npm run dist:mac   # macOS .dmg and .zip for this Mac's processor (run on a Mac)
+npm run dist:linux # Linux AppImage and .deb (run on Linux)
 ```
 
 End-to-end smoke test, which drives the real app:

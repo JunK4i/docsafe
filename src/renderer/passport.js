@@ -185,7 +185,7 @@ export async function mountPassportEditor(root, path, getPreset, getBackground =
     ctx.strokeStyle = '#2f6fed';
     for (const [y, label] of [[crownY, 'top of head'], [chinMin, 'chin (min)'], [chinMax, 'chin (max)']]) {
       ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
-      ctx.font = '11px "Segoe UI", sans-serif';
+      ctx.font = '11px "Segoe UI", system-ui, sans-serif';
       const tw = ctx.measureText(label).width;
       ctx.fillStyle = 'rgba(47,111,237,0.9)';
       ctx.fillRect(4, y - 15, tw + 8, 14);

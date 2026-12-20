@@ -152,6 +152,61 @@ jobs:
           tag_name: ${{ github.event.release.tag_name }}
           files: dist/*.exe
 
+  # ---------- macOS and Linux builds (unsigned), built in parallel with Windows ----------
+  # Each Mac build runs on a runner of its own architecture so native modules (sharp) match.
+  package-unix:
+    if: ${{ !inputs.scan_release }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - name: mac-arm64
+            os: macos-latest
+            build: --mac dmg zip --arm64
+            files: dist/*.dmg dist/*.zip
+          - name: mac-x64
+            os: macos-15-intel
+            build: --mac dmg zip --x64
+            files: dist/*.dmg dist/*.zip
+          - name: linux-x64
+            os: ubuntu-latest
+            build: --linux AppImage deb --x64
+            files: dist/*.AppImage dist/*.deb
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Cache Electron downloads
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/Library/Caches/electron
+            ~/Library/Caches/electron-builder
+            ~/.cache/electron
+            ~/.cache/electron-builder
+          key: electron-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
+      - run: npm ci
+      - run: npm test
+      - name: Build ${{ matrix.name }}
+        run: npx electron-builder ${{ matrix.build }} --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Docsafe-${{ matrix.name }}
+          path: |
+            dist/*.dmg
+            dist/*.zip
+            dist/*.AppImage
+            dist/*.deb
+          if-no-files-found: error
+      - name: Attach to GitHub release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" ${{ matrix.files }} --clobber
+
   virustotal:
     # Scans the release downloads and adds a report table to the release notes.
     # Runs for releases, and only once the VT_API_KEY secret exists. To scan an existing release
