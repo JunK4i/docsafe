@@ -13,91 +13,47 @@ permissions:
   actions: read
 
 jobs:
-  windows:
+  config:
+    # Decides whether this run signs with SignPath: only for releases, and only once the secret exists.
+    # (Secrets can't be read in a job-level `if`, so this tiny job turns it into an output.)
+    runs-on: ubuntu-latest
+    outputs:
+      sign: ${{ steps.check.outputs.sign }}
+    steps:
+      - id: check
+        env:
+          SIGN: ${{ github.event_name == 'release' && secrets.SIGNPATH_API_TOKEN != '' }}
+        run: echo "sign=$SIGN" >> "$GITHUB_OUTPUT"
+
+  # ---------- Unsigned build: the three downloads are built in parallel ----------
+  package:
+    needs: config
+    if: needs.config.outputs.sign != 'true'
     runs-on: windows-latest
-    env:
-      # Code signing turns on automatically for releases once the SignPath secret exists.
-      # Until then (and for ordinary pushes) the build stays unsigned. See CODE_SIGNING.md.
-      SIGN: ${{ github.event_name == 'release' && secrets.SIGNPATH_API_TOKEN != '' }}
+    strategy:
+      fail-fast: true
+      matrix:
+        target: [nsis, portable, zip]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
+      - name: Cache Electron downloads
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~\AppData\Local\electron\Cache
+            ~\AppData\Local\electron-builder\Cache
+          key: electron-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - run: npm ci
       - run: npm test
-
-      # ---------- Unsigned build ----------
-      - name: Build installer, portable exe and zip (unsigned)
-        if: env.SIGN != 'true'
-        run: npm run dist:win
-
-      # ---------- Signed build (SignPath Foundation) ----------
-      # 1. Build the app folder and have SignPath sign Docsafe.exe.
-      - name: Build app folder
-        if: env.SIGN == 'true'
-        run: npx electron-builder --win dir --x64 --publish never
-      - name: Upload unsigned app for signing
-        if: env.SIGN == 'true'
-        id: unsigned-app
-        uses: actions/upload-artifact@v4
-        with:
-          name: unsigned-app
-          path: dist/win-unpacked
-          if-no-files-found: error
-      - name: Sign Docsafe.exe
-        if: env.SIGN == 'true'
-        uses: signpath/github-action-submit-signing-request@v3
-        with:
-          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
-          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
-          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'docsafe' }}
-          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
-          artifact-configuration-slug: app
-          github-artifact-id: ${{ steps.unsigned-app.outputs.artifact-id }}
-          wait-for-completion: true
-          output-artifact-directory: dist/signed-app
-
-      # 2. Package the signed app into the installer, portable exe and zip, then sign the installers.
-      - name: Package signed app
-        if: env.SIGN == 'true'
-        run: npx electron-builder --win nsis portable zip --x64 --publish never --prepackaged dist/signed-app
-      - name: Collect installers for signing
-        if: env.SIGN == 'true'
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force dist/unsigned-installers | Out-Null
-          Copy-Item dist/*.exe dist/unsigned-installers/
-      - name: Upload unsigned installers for signing
-        if: env.SIGN == 'true'
-        id: unsigned-installers
-        uses: actions/upload-artifact@v4
-        with:
-          name: unsigned-installers
-          path: dist/unsigned-installers
-          if-no-files-found: error
-      - name: Sign installer and portable exe
-        if: env.SIGN == 'true'
-        uses: signpath/github-action-submit-signing-request@v3
-        with:
-          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
-          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
-          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'docsafe' }}
-          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
-          artifact-configuration-slug: installers
-          github-artifact-id: ${{ steps.unsigned-installers.outputs.artifact-id }}
-          wait-for-completion: true
-          output-artifact-directory: dist/signed-installers
-      - name: Use signed installers
-        if: env.SIGN == 'true'
-        shell: pwsh
-        run: Copy-Item -Force dist/signed-installers/*.exe dist/
-
-      # ---------- Publish ----------
+      - name: Build ${{ matrix.target }}
+        run: npx electron-builder --win ${{ matrix.target }} --x64 --publish never
       - uses: actions/upload-artifact@v4
         with:
-          name: Docsafe-windows
+          name: Docsafe-windows-${{ matrix.target }}
           path: |
             dist/*.exe
             dist/*.zip
@@ -111,11 +67,99 @@ jobs:
             dist/*.exe
             dist/*.zip
 
+  # ---------- Signed build (SignPath Foundation), see CODE_SIGNING.md ----------
+  # Runs in one job because the installers must be built from the signed Docsafe.exe.
+  signed:
+    needs: config
+    if: needs.config.outputs.sign == 'true'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Cache Electron downloads
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~\AppData\Local\electron\Cache
+            ~\AppData\Local\electron-builder\Cache
+          key: electron-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - run: npm ci
+      - run: npm test
+
+      # 1. Build the app folder and have SignPath sign Docsafe.exe.
+      - name: Build app folder
+        run: npx electron-builder --win dir --x64 --publish never
+      - name: Upload unsigned app for signing
+        id: unsigned-app
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-app
+          path: dist/win-unpacked
+          if-no-files-found: error
+      - name: Sign Docsafe.exe
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'docsafe' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
+          artifact-configuration-slug: app
+          github-artifact-id: ${{ steps.unsigned-app.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: dist/signed-app
+
+      # 2. Package the signed app into the installer, portable exe and zip, then sign the installers.
+      - name: Package signed app
+        run: npx electron-builder --win nsis portable zip --x64 --publish never --prepackaged dist/signed-app
+      - name: Collect installers for signing
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist/unsigned-installers | Out-Null
+          Copy-Item dist/*.exe dist/unsigned-installers/
+      - name: Upload unsigned installers for signing
+        id: unsigned-installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-installers
+          path: dist/unsigned-installers
+          if-no-files-found: error
+      - name: Sign installer and portable exe
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'docsafe' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
+          artifact-configuration-slug: installers
+          github-artifact-id: ${{ steps.unsigned-installers.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: dist/signed-installers
+      - name: Use signed installers
+        shell: pwsh
+        run: Copy-Item -Force dist/signed-installers/*.exe dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Docsafe-windows
+          path: |
+            dist/*.exe
+            dist/*.zip
+          if-no-files-found: error
+      - name: Attach to GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.release.tag_name }}
+          files: |
+            dist/*.exe
+            dist/*.zip
+
   virustotal:
     # Scans the release downloads and adds a report table to the release notes.
     # Runs only for releases, and only once the VT_API_KEY secret exists.
-    needs: windows
-    if: github.event_name == 'release'
+    needs: [package, signed]
+    if: always() && github.event_name == 'release' && (needs.package.result == 'success' || needs.signed.result == 'success')
     runs-on: ubuntu-latest
     env:
       VT_API_KEY: ${{ secrets.VT_API_KEY }}
