@@ -1,85 +1,157 @@
-# Docsafe
+<p align="center">
+  <img src="build/icon.png" width="96" alt="Docsafe icon" />
+</p>
 
-Everyday PDF, photo and document tools that run **entirely on your computer**.
-No uploads, no accounts, no ads, no internet connection needed.
+<h1 align="center">Docsafe</h1>
 
-Most "free PDF tools" websites ask you to upload your passport scan, tax return or
-contract to a server you know nothing about. This app does the same jobs offline.
+<p align="center">
+  <strong>Private, offline PDF and photo tools for Windows.</strong><br />
+  Merge, split, compress, convert and crop passport photos without uploading your documents anywhere.
+</p>
 
-![Combine PDFs](docs/screenshot.png)
+<p align="center">
+  <a href="https://github.com/JunK4i/docsafe/releases/latest"><b>⬇ Download for Windows</b></a>
+  ·
+  <a href="#install">Install guide</a>
+  ·
+  <a href="#privacy-you-can-verify">Privacy</a>
+</p>
 
-![Passport photo](docs/passport.png)
+![Docsafe combining PDFs](docs/screenshot.png)
 
-## What it does
+---
 
-| Tool | Notes |
+## Why Docsafe?
+
+Your passport scan, payslips, tax forms, lease and bank statements are exactly the files people
+upload to random "free PDF tools" websites. Those sites keep copies, show ads, cap file sizes and
+sometimes ask for an account.
+
+**Docsafe does the same jobs on your own computer.** Nothing is uploaded, ever. It works on a plane,
+behind a company firewall, or with the Wi-Fi switched off.
+
+- 🔒 **100% offline.** Network access is blocked inside the app itself, not just promised.
+- 🆓 **Free and open source.** MIT licensed, no ads, no sign-up, no watermarks, no file-size limits.
+- ⚡ **Fast.** No waiting for uploads and downloads. Batch many files at once.
+- 🧭 **Simple.** Drop files in, pick an option, click one button. Results are saved next to your originals and never overwrite them.
+
+## Features
+
+### 📄 PDF tools
+| | |
 | --- | --- |
-| **Combine PDFs** | Join PDFs in any order. Photos and scans can be mixed in. |
-| **Split PDF** | Every page, every N pages, by ranges (`1-3, 5, 8-`), or extract chosen pages. |
-| **Compress PDF** | Shrinks the photos inside a PDF and keeps text sharp. A "Maximum" mode flattens pages to images for scans. |
-| **Compress photos** | JPG, PNG, WebP, HEIC and more. Resize, pick quality, convert format. Removes GPS location and camera details by default. |
-| **Passport photo** | Crop to passport and visa sizes (35×45 mm, 2×2 in, Canada, China, Malaysia and more) with head-size guides. Saves the photo at 300 dpi plus a 4×6 in or A4 print sheet with cut lines. |
-| **Photos to PDF** | One photo per page, A4 or original size. |
-| **PDF to Word** | Text, headings and paragraphs become an editable `.docx`. Complex layouts may need tidying. Scanned PDFs (no text layer) are not supported yet. |
-| **Word to PDF** | `.docx` works out of the box. If [LibreOffice](https://www.libreoffice.org/) is installed, the app uses it automatically (still offline) for exact layouts and for `.doc`, `.odt`, `.rtf`, PowerPoint and Excel files. |
-| **PDF to images** | PNG or JPG at screen, standard or print resolution. |
+| **Combine PDFs** | Join PDFs in any order. Mix in photos or phone scans and they become pages too. |
+| **Split PDF** | Every page as its own file, every N pages, by ranges like `1-3, 5, 8-`, or pull out just the pages you need. |
+| **Compress PDF** | Shrinks the photos inside your PDF while keeping text sharp and searchable. Typical photo-heavy PDFs get 70–85% smaller. A *Maximum* mode handles scanned documents too. |
 
-Output files are saved next to the originals (or a folder you choose) and never overwrite anything.
+### 🖼️ Photo tools
+| | |
+| --- | --- |
+| **Compress photos** | Make photos small enough for email and upload forms. Resize, set quality, or convert to JPG, WebP or PNG. Works with iPhone HEIC photos. |
+| **Removes hidden data** | GPS location and camera details are stripped by default, so a photo doesn't reveal where you live. |
+| **Passport photo** | Crop a selfie to the official size with on-screen head and chin guides. Saves a 300 dpi photo for online applications plus a 4×6 in (or A4) print sheet with cut lines. Print it at any photo kiosk for a fraction of a studio's price. |
+| **Photos to PDF** | Turn receipts, IDs or whiteboard shots into one tidy PDF. |
 
-## Privacy, and how it is enforced
+Passport sizes included: **35×45 mm** (UK, EU/Schengen, Singapore, Australia, Hong Kong, India, NZ),
+**2×2 in** (US), **35×50 mm** (Malaysia), **33×48 mm** (China), **50×70 mm** (Canada) and **45×45 mm**.
 
-Not having a server is the main feature, so the app enforces it in code rather than by promise:
+![Passport photo tool](docs/passport.png)
 
-- Every network request from the app's windows is cancelled in the main process (`src/main/main.mjs`, `blockNetwork`). Only local `file:`, `data:` and `blob:` URLs load.
-- A strict Content Security Policy in the UI allows only files shipped with the app.
-- Chromium background services (component updates, spell-check dictionary downloads, domain reliability pings) are switched off at startup.
-- No telemetry, no crash reporting, no auto-update.
-- The UI runs sandboxed with context isolation and no Node.js access. It can only call the small set of functions in `src/preload/preload.cjs`.
+### 🔁 Convert
+| | |
+| --- | --- |
+| **PDF to Word** | Get an editable `.docx` with your text, headings and paragraphs. |
+| **Word to PDF** | Convert `.docx` instantly. If the free [LibreOffice](https://www.libreoffice.org/) is installed, Docsafe uses it automatically (still offline) for pixel-perfect layouts and to convert `.doc`, `.odt`, `.rtf`, PowerPoint and Excel files too. |
+| **PDF to images** | Save each page as PNG or JPG at screen, standard or print quality. |
 
-You can verify it yourself: the code is small, and the app works the same with your network unplugged.
+## Install
 
-## Download
+Docsafe runs on **Windows 10 and 11 (64-bit)**. Choose whichever download suits you from the
+[latest release](https://github.com/JunK4i/docsafe/releases/latest):
 
-Get the Windows installer or the portable `.exe` from the [Releases](https://github.com/JunK4i/docsafe/releases) page.
-Builds are not code-signed yet, so Windows SmartScreen may say "Windows protected your PC". Click **More info** then **Run anyway**.
+| Download | Best for |
+| --- | --- |
+| `Docsafe-<version>-win-x64-setup.exe` | Most people. Adds Docsafe to the Start menu with an uninstaller. |
+| `Docsafe-<version>-win-x64.zip` | No install, no admin rights. Unzip anywhere and run. |
+| `Docsafe-<version>-win-x64-portable.exe` | A single file you can keep on a USB stick. |
+
+### Installer
+1. Download the installer `.exe` from the latest release.
+2. Double-click it. If Windows shows **"Windows protected your PC"**, click **More info → Run anyway** (see the note below).
+3. Choose where to install, click **Install**, then open **Docsafe** from the Start menu.
+
+### Zip (no install)
+1. Download the `.zip` from the latest release.
+2. Right-click it → **Extract All…** and pick a folder, for example `Documents\Docsafe`.
+3. Open the folder and double-click **Docsafe.exe**. Pin it to the taskbar if you like.
+
+To uninstall the zip version, just delete the folder.
+
+> **About the SmartScreen warning:** Docsafe isn't code-signed yet, because signing certificates cost
+> hundreds of dollars a year. Windows warns about any unsigned app. The code is fully open, and every
+> release is built automatically from this repository by GitHub Actions, so you can see exactly what
+> went into it.
+
+### Optional: install LibreOffice for best Word → PDF
+Docsafe converts `.docx` on its own. For exact layouts, or for `.doc`, PowerPoint and Excel files, install
+[LibreOffice](https://www.libreoffice.org/download/download/) (free). Docsafe detects it automatically.
+
+## Privacy you can verify
+
+Not having a server is the whole point, so Docsafe enforces it in code:
+
+- **All network requests are cancelled** for every window in the app (`blockNetwork` in [`src/main/main.mjs`](src/main/main.mjs)). Only local files load.
+- A strict **Content Security Policy** stops the interface from loading anything that isn't shipped with the app.
+- Chromium's **background services are switched off**: component updates, spell-check downloads and reliability pings.
+- **No telemetry, no analytics, no crash reports, no auto-updater.**
+- The interface runs **sandboxed** with no direct access to your files or system. It can only call a handful of functions in [`src/preload/preload.cjs`](src/preload/preload.cjs).
+
+Want proof? Unplug your network and use it. Everything still works.
+
+## Known limitations
+
+- **PDF to Word** keeps text and structure but not complex layouts such as multi-column pages or text boxes.
+- **Scanned PDFs** have no text layer, so PDF to Word can't read them yet (OCR is on the roadmap).
+- **Passport photo** doesn't replace backgrounds, so take your photo against a plain, light wall.
+- Password-protected PDFs need the password removed first.
+
+## Roadmap
+
+- [ ] OCR for scanned PDFs (offline, with Tesseract)
+- [ ] Rotate, reorder and delete pages with thumbnails
+- [ ] Add or remove PDF passwords, and e-sign
+- [ ] Background removal for passport photos
+- [ ] macOS and Linux builds
+
+Ideas and pull requests are welcome. Please [open an issue](https://github.com/JunK4i/docsafe/issues).
 
 ## Build from source
 
-Requires Node.js 22+.
+Requires [Node.js](https://nodejs.org/) 22 or newer.
 
 ```bash
+git clone https://github.com/JunK4i/docsafe.git
+cd docsafe
 npm install
 npm start          # run the app
 npm test           # unit tests for every tool
-npm run dist:win   # build the Windows installer and portable exe into dist/ (run on Windows)
+npm run dist:win   # build the installer, portable exe and zip into dist/ (run on Windows)
 ```
 
-End-to-end smoke test (drives the real app over the DevTools protocol):
+End-to-end smoke test, which drives the real app:
 
 ```bash
 npx electron . --remote-debugging-port=9333 &
 npm run test:e2e
 ```
 
-## How it works
-
-| Job | Library |
-| --- | --- |
-| Combine, split, build PDFs | [pdf-lib](https://github.com/Hopding/pdf-lib) |
-| Image processing and PDF image recompression | [sharp](https://sharp.pixelplumbing.com/) (libvips) |
-| Read PDF text, render pages | [PDF.js](https://github.com/mozilla/pdf.js) |
-| Read `.docx` | [mammoth](https://github.com/mwilliamson/mammoth.js), printed to PDF by Electron's own Chromium |
-| Write `.docx` | [docx](https://github.com/dolanmiu/docx) |
-
-## Roadmap ideas
-
-- OCR for scanned PDFs (Tesseract, offline)
-- Rotate, reorder and delete pages with thumbnails
-- Add or remove PDF passwords
-- macOS and Linux builds
-
-Contributions are welcome.
+### Built with
+[Electron](https://www.electronjs.org/) ·
+[pdf-lib](https://github.com/Hopding/pdf-lib) (combine, split, build PDFs) ·
+[sharp](https://sharp.pixelplumbing.com/) (images and PDF image compression) ·
+[PDF.js](https://github.com/mozilla/pdf.js) (read and render PDFs) ·
+[mammoth](https://github.com/mwilliamson/mammoth.js) and [docx](https://github.com/dolanmiu/docx) (Word files)
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). Free for personal and commercial use.

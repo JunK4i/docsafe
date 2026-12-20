@@ -2,7 +2,7 @@
   "name": "docsafe",
   "productName": "Docsafe",
   "version": "0.1.0",
-  "description": "Offline PDF, photo and document tools. Your files never leave your computer.",
+  "description": "Private, offline PDF and photo tools for Windows. Merge, split, compress, convert and crop passport photos without uploading your documents anywhere.",
   "main": "src/main/main.mjs",
   "type": "module",
   "license": "MIT",
@@ -58,18 +58,25 @@
           "arch": [
             "x64"
           ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
         }
       ],
-      "icon": "build/icon.png"
+      "icon": "build/icon.png",
+      "artifactName": "Docsafe-${version}-win-x64.${ext}"
     },
     "nsis": {
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
-      "artifactName": "Docsafe-Setup-${version}.${ext}"
+      "artifactName": "Docsafe-${version}-win-x64-setup.${ext}"
     },
     "portable": {
-      "artifactName": "Docsafe-Portable-${version}.${ext}"
+      "artifactName": "Docsafe-${version}-win-x64-portable.${ext}"
     },
     "publish": null
   }
