@@ -57,3 +57,66 @@ export async function renderPages(bytes, { dpi = 150, type = 'image/png', qualit
   }
   return out;
 }
+
+/** Small JPEG thumbnails (as blob URLs) for every page, reported one by one via onThumb(index, url, total). */
+export async function renderThumbnails(bytes, { width = 150, onThumb } = {}) {
+  const task = open(bytes);
+  const pdf = await task.promise;
+  try {
+    for (let n = 1; n <= pdf.numPages; n++) {
+      const page = await pdf.getPage(n);
+      const unit = page.getViewport({ scale: 1 });
+      // Render at 2x the display width so thumbnails stay crisp on high-DPI screens.
+      const viewport = page.getViewport({ scale: (width * 2) / Math.max(unit.width, unit.height) });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.ceil(viewport.width);
+      canvas.height = Math.ceil(viewport.height);
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      await page.render({ canvasContext: ctx, canvas, viewport }).promise;
+      const blob = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.8));
+      onThumb?.(n - 1, URL.createObjectURL(blob), pdf.numPages);
+      page.cleanup();
+    }
+    return pdf.numPages;
+  } finally {
+    await task.destroy();
+  }
+}
+
+/**
+ * Render every page of a PDF into `container` as canvases, one after another, at `width` CSS px.
+ * Stops early when isCancelled() returns true (e.g. the user switched to another part).
+ */
+export async function renderInto(container, bytes, { width = 700, isCancelled = () => false } = {}) {
+  const task = open(bytes);
+  const pdf = await task.promise;
+  const dpr = window.devicePixelRatio || 1;
+  try {
+    for (let n = 1; n <= pdf.numPages && !isCancelled(); n++) {
+      const page = await pdf.getPage(n);
+      const unit = page.getViewport({ scale: 1 });
+      const cssScale = width / Math.max(unit.width, unit.height * 0.75);
+      const viewport = page.getViewport({ scale: cssScale * dpr });
+      const wrap = document.createElement('figure');
+      wrap.className = 'preview-page';
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.ceil(viewport.width);
+      canvas.height = Math.ceil(viewport.height);
+      canvas.style.width = `${Math.round(viewport.width / dpr)}px`;
+      canvas.style.height = `${Math.round(viewport.height / dpr)}px`;
+      const cap = document.createElement('figcaption');
+      cap.textContent = `Page ${n} of ${pdf.numPages}`;
+      wrap.append(canvas, cap);
+      container.append(wrap);
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      await page.render({ canvasContext: ctx, canvas, viewport }).promise;
+      page.cleanup();
+    }
+  } finally {
+    await task.destroy();
+  }
+}

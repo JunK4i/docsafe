@@ -40,8 +40,8 @@ behind a company firewall, or with the Wi-Fi switched off.
 ### 📄 PDF tools
 | | |
 | --- | --- |
-| **Combine PDFs** | Join PDFs in any order. Mix in photos or phone scans and they become pages too. |
-| **Split PDF** | Every page as its own file, every N pages, by ranges like `1-3, 5, 8-`, or pull out just the pages you need. |
+| **Combine PDFs** | Join PDFs, then drag individual pages into any order, rotate or remove them. Mix in photos or phone scans and they become pages too. Preview the final PDF before saving. |
+| **Split PDF** | Every page as its own file, every N pages, by ranges like `1-3, 5, 8-`, or pull out just the pages you need. Preview every resulting file before saving. |
 | **Compress PDF** | Shrinks the photos inside your PDF while keeping text sharp and searchable. Photo-heavy PDFs often shrink by more than half. A *Maximum* mode handles scanned documents too. |
 
 ### 🖼️ Photo tools

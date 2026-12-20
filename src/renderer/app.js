@@ -1,5 +1,7 @@
 import { renderPages } from './pdf-render.js';
 import { mountPassportEditor, PRESETS, SHEETS } from './passport.js';
+import { createArranger } from './arrange.js';
+import { openPreview } from './preview.js';
 
 const IMAGE_EXT = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'tif', 'tiff', 'heic', 'avif'];
 const OFFICE_EXT = ['docx', 'doc', 'odt', 'rtf', 'pptx', 'ppt', 'xlsx', 'xls', 'odp', 'ods', 'txt'];
@@ -8,8 +10,8 @@ const TOOLS = [
   { group: 'PDF' },
   {
     id: 'merge', icon: '⧉', title: 'Combine PDFs',
-    desc: 'Join several PDFs into one. You can mix in photos or scans, and set the order with the arrows.',
-    accept: 'pdfOrImage', exts: ['pdf', ...IMAGE_EXT], multiple: true, reorder: true, minFiles: 2,
+    desc: 'Join PDFs into one, and drag pages into any order. Rotate or remove pages as you go. Photos and scans can be mixed in.',
+    accept: 'pdfOrImage', exts: ['pdf', ...IMAGE_EXT], multiple: true, custom: 'arrange',
     options: [{ key: 'outName', type: 'text', label: 'File name', placeholder: 'combined', help: 'Leave empty to name it after the first file.' }],
   },
   {
@@ -131,6 +133,7 @@ function selectTool(id) {
   // Keep files that the new tool also accepts, so you can e.g. compress then convert.
   state.files = state.files.filter((f) => tool.exts.includes(f.name.split('.').pop().toLowerCase()));
   if (!tool.multiple) state.files = state.files.slice(0, 1);
+  if (state.tool !== tool) { state.arranger = null; editorFor = null; state.editor = null; $('editor').replaceChildren(); }
   state.tool = tool;
   state.opts = Object.fromEntries(tool.options.map((o) => [o.key, o.value ?? '']));
   $('tool-title').textContent = tool.title;
@@ -152,7 +155,7 @@ async function addPaths(paths) {
     const described = await window.api.describeFiles(wanted);
     const known = new Set(state.files.map((f) => f.path));
     const fresh = described.filter((f) => !known.has(f.path));
-    state.files = tool.multiple ? [...state.files, ...fresh] : fresh.slice(0, 1);
+    state.files = tool.multiple ? [...state.files, ...fresh] : described.slice(0, 1);
   }
   if (!state.outDirTouched && state.files[0]) state.outDir = dirOf(state.files[0].path);
   $('results').hidden = true;
@@ -188,7 +191,11 @@ function renderFiles() {
 
 function updateRun() {
   const need = state.tool.minFiles ?? 1;
-  $('run').disabled = state.busy || state.files.length < need;
+  const noPages = state.tool.custom === 'arrange' && !(state.arranger?.pages.length > 0);
+  $('run').disabled = state.busy || state.files.length < need || noPages;
+  const previewable = state.tool.custom === 'arrange' || state.tool.id === 'split';
+  $('preview').hidden = !previewable;
+  $('preview').disabled = $('run').disabled;
   $('run').textContent = state.tool.custom === 'passport' ? 'Save passport photo' : state.tool.title;
 }
 
@@ -196,6 +203,16 @@ function updateRun() {
 let editorFor = null;
 async function mountEditor() {
   const box = $('editor');
+  if (state.tool.custom === 'arrange') {
+    if (!state.arranger) {
+      state.arranger = createArranger(box, {
+        onChange: (e) => { if (e.error) setStatus(e.error, true); updateRun(); },
+      });
+    }
+    state.arranger.setFiles(state.files.map((f) => f.path));
+    return;
+  }
+  state.arranger = null;
   const file = state.tool.custom === 'passport' ? state.files[0] : null;
   if (!file) { box.replaceChildren(); state.editor = null; editorFor = null; return; }
   if (editorFor === file.path && state.editor) return;
@@ -286,7 +303,10 @@ async function run() {
   setStatus('Working…', false, true);
   try {
     let results;
-    if (tool.id === 'passport') {
+    if (tool.custom === 'arrange') {
+      if (state.arranger.loading) throw new Error('Still reading pages, try again in a moment');
+      results = await window.api.run('mergePages', { pages: state.arranger.pages, outDir, outName: opts.outName });
+    } else if (tool.id === 'passport') {
       if (!state.editor) throw new Error('The photo is still loading');
       const images = await state.editor.export(opts.sheet, opts.cutLines);
       results = await window.api.saveImages({ outDir, base: baseName(paths[0]), images: images.map((i) => ({ ...i, ext: '.jpg', dpi: 300 })) });
@@ -330,7 +350,38 @@ function pct(before, after) {
   return `${Math.round((1 - after / before) * 100)}% smaller`;
 }
 
+// ---------- Preview ----------
+function toolArgs() {
+  const { tool, opts, outDir } = state;
+  if (tool.custom === 'arrange') return { pages: state.arranger.pages, outDir, outName: opts.outName };
+  if (tool.id === 'split') return { ...opts, every: Number(opts.every), file: state.files[0].path, outDir };
+  return null;
+}
+async function preview() {
+  const { tool } = state;
+  if (tool.custom === 'arrange' && state.arranger.loading) { setStatus('Still reading pages, try again in a moment', true); return; }
+  state.busy = true;
+  updateRun();
+  setStatus('Preparing preview…', false, true);
+  try {
+    const parts = await window.api.preview(tool.custom === 'arrange' ? 'mergePages' : 'split', toolArgs());
+    setStatus('');
+    openPreview({
+      title: tool.custom === 'arrange' ? 'Preview: combined PDF' : 'Preview: split result',
+      parts,
+      saveLabel: parts.length > 1 ? `Save ${parts.length} files` : 'Save PDF',
+      onSave: run,
+    });
+  } catch (err) {
+    setStatus(err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ''), true);
+  } finally {
+    state.busy = false;
+    updateRun();
+  }
+}
+
 // ---------- Wiring ----------
+$('preview').addEventListener('click', preview);
 $('browse').addEventListener('click', async () => addPaths((await window.api.pickFiles(state.tool.accept, state.tool.multiple)).map((f) => f.path)));
 $('drop').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('browse').click(); } });
 $('run').addEventListener('click', run);
@@ -342,7 +393,10 @@ $('change-outdir').addEventListener('click', async () => {
 $('repo').addEventListener('click', () => window.api.openRepo());
 
 const drop = $('drop');
-['dragenter', 'dragover'].forEach((ev) => document.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+['dragenter', 'dragover'].forEach((ev) => document.addEventListener(ev, (e) => {
+  e.preventDefault();
+  if (e.dataTransfer?.types.includes('Files')) drop.classList.add('over'); // not for page drags
+}));
 document.addEventListener('dragleave', (e) => { if (!e.relatedTarget) drop.classList.remove('over'); });
 document.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); });
 document.addEventListener('drop', (e) => {
@@ -353,4 +407,4 @@ document.addEventListener('drop', (e) => {
 window.api.capabilities().then((caps) => { state.caps = caps; if (state.tool?.note) renderOptions(); });
 selectTool('merge');
 // Small hook for the end-to-end smoke test (scripts/e2e-smoke.mjs).
-window.__lfh = { addPaths, selectTool };
+window.__lfh = { addPaths, selectTool, preview, get arranger() { return state.arranger; } };

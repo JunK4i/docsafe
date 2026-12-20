@@ -7,7 +7,7 @@ import sharp from 'sharp';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
 import { Document, Packer, Paragraph, HeadingLevel, TextRun } from 'docx';
 import mammoth from 'mammoth';
-import { mergePdfs, splitPdf, compressPdf, imagesToPdf } from '../src/main/tools/pdf.mjs';
+import { mergePdfs, mergePages, splitPdf, compressPdf, imagesToPdf } from '../src/main/tools/pdf.mjs';
 import { compressImages } from '../src/main/tools/image.mjs';
 import { pdfToWord, wordToPdf, textItemsToParagraphs } from '../src/main/tools/convert.mjs';
 import { parseRanges } from '../src/main/tools/util.mjs';
@@ -61,6 +61,19 @@ test('merge PDFs and an image, in order', async () => {
   // never overwrites
   const [out2] = await mergePdfs({ files: [a, b], outDir: dir });
   assert.notEqual(out, out2);
+});
+
+test('merge pages in a custom order with rotation', async () => {
+  const a = await textPdf('pa.pdf', 2);
+  const b = await textPdf('pb.pdf', 2);
+  const img = await photo('pimg.jpg', 400, 300);
+  const [out] = await mergePages({ outDir: dir, pages: [
+    { file: b, page: 1 }, { file: a, page: 0, rotate: 90 }, { file: img, page: 0, rotate: 270 }, { file: b, page: 0 },
+  ] });
+  const doc = await PDFDocument.load(await fs.readFile(out));
+  assert.equal(doc.getPageCount(), 4);
+  assert.deepEqual(doc.getPages().map((p) => p.getRotation().angle), [0, 90, 270, 0]);
+  await assert.rejects(mergePages({ outDir: dir, pages: [{ file: a, page: 5 }] }), /no page 6/);
 });
 
 test('split PDF every way', async () => {

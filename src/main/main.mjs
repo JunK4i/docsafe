@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import sharp from 'sharp';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { mergePdfs, splitPdf, compressPdf, imagesToPdf, pdfFromJpegPages } from './tools/pdf.mjs';
+import { mergePdfs, mergePages, buildMergePages, buildSplit, splitPdf, compressPdf, imagesToPdf, pdfFromJpegPages } from './tools/pdf.mjs';
 import { compressImages } from './tools/image.mjs';
 import { wordToPdf, pdfToWord, findLibreOffice } from './tools/convert.mjs';
 import { stem, writeUnique } from './tools/util.mjs';
@@ -125,6 +125,7 @@ handle('capabilities', () => ({ libreOffice: Boolean(findLibreOffice()), version
 
 const TOOLS = {
   merge: (a) => mergePdfs(a),
+  mergePages: (a) => mergePages(a),
   split: (a) => splitPdf(a),
   compressPdf: (a) => compressPdf(a),
   compressImage: (a) => compressImages(a),
@@ -136,6 +137,15 @@ handle('run-tool', async (name, args) => {
   const tool = TOOLS[name];
   if (!tool) throw new Error(`Unknown tool ${name}`);
   return tool(args);
+});
+
+// Build results in memory, without saving, so the user can preview them first.
+const PREVIEWS = { mergePages: buildMergePages, split: buildSplit };
+handle('preview-tool', async (name, args) => {
+  const build = PREVIEWS[name];
+  if (!build) throw new Error(`No preview for ${name}`);
+  const parts = await build(args);
+  return parts.map(({ name: n, bytes, pages }) => ({ name: `${n}.pdf`, pages, bytes: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) }));
 });
 
 // Used by the renderer, which rasterises PDF pages with pdf.js (PDF to images, "flatten" compression).

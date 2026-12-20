@@ -104,6 +104,37 @@ for (const [tool, files] of [['merge', [a, photo, b]], ['compressImage', [photo]
 await evaluate(`document.getElementById('run').click()`);
 await new Promise((r) => setTimeout(r, 2500));
 await shot('screen-split-done');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+await check('combine: arrange pages, preview, save', async () => {
+  await evaluate(`(async () => { __lfh.selectTool('merge'); await __lfh.addPaths(${J([a, photo, b])}); })()`);
+  for (let i = 0; i < 50 && (await evaluate('__lfh.arranger?.pages.length ?? 0')) < 6; i++) await sleep(100);
+  await sleep(800);
+  await evaluate('__lfh.arranger.move(5, 0)'); // last page of b to the front
+  await evaluate(`document.querySelectorAll('.page-card')[2].querySelector('[title="Rotate right"]').click()`);
+  await shot('screen-arrange');
+  await evaluate('__lfh.preview()');
+  await sleep(2500);
+  await shot('screen-arrange-preview');
+  const order = await evaluate('__lfh.arranger.pages.map((p) => p.file.split("/").pop() + ":" + (p.page + 1) + (p.rotate ? "r" + p.rotate : ""))');
+  await evaluate(`[...document.querySelectorAll('.preview-head button')].find((b) => b.textContent.startsWith('Save')).click()`);
+  await sleep(2000);
+  const saved = await evaluate(`[...document.querySelectorAll('#results .name')].map((n) => n.textContent)`);
+  return { order, saved };
+});
+await check('split: preview parts', async () => {
+  await evaluate(`(async () => { __lfh.selectTool('split'); await __lfh.addPaths(${J([b])}); })()`);
+  await evaluate('__lfh.preview()');
+  await sleep(2000);
+  const st = await evaluate(`[document.getElementById('status').textContent, document.querySelectorAll('.preview-item').length, document.querySelectorAll('.preview-overlay').length, document.getElementById('tool-title').textContent]`);
+  if (st[1] < 2) throw new Error(`preview did not open: ${J(st)}`);
+  await evaluate(`document.querySelectorAll('.preview-item')[1].click()`);
+  await sleep(1200);
+  await shot('screen-split-preview');
+  const items = await evaluate(`[...document.querySelectorAll('.preview-item .n')].map((n) => n.textContent)`);
+  const canvases = await evaluate(`document.querySelectorAll('.preview-page canvas').length`);
+  await evaluate(`[...document.querySelectorAll('.preview-head button')].find((b) => b.textContent.startsWith('Back')).click()`);
+  return { items, canvasesShown: canvases };
+});
 await check('passport photo + 4x6 sheet', async () => {
   await evaluate(`(async () => { __lfh.selectTool('passport'); await __lfh.addPaths(${J([face])}); })()`);
   for (let i = 0; i < 40 && !(await evaluate('Boolean(document.querySelector(".passport-canvas"))')); i++) await new Promise((r) => setTimeout(r, 100));

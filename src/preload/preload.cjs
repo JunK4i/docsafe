@@ -12,6 +12,7 @@ contextBridge.exposeInMainWorld('api', {
   pickFolder: (defaultPath) => call('pick-folder', defaultPath),
   pathForFile: (file) => webUtils.getPathForFile(file),
   run: (tool, args) => call('run-tool', tool, args),
+  preview: (tool, args) => call('preview-tool', tool, args),
   readFile: (p) => call('read-file', p),
   imagePreview: (p) => call('image-preview', p),
   saveImages: (args) => call('save-images', args),

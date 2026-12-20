@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import sharp from 'sharp';
-import { PDFDocument, PDFName, PDFRawStream, PDFNumber, PDFArray, PDFRef } from 'pdf-lib';
+import { PDFDocument, PDFName, PDFRawStream, PDFNumber, PDFArray, PDFRef, degrees } from 'pdf-lib';
 import { parseRanges, stem, writeUnique } from './util.mjs';
 
 const IMAGE_EXT = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp', '.tif', '.tiff', '.heic', '.avif']);
@@ -67,11 +67,52 @@ export async function mergePdfs({ files, outDir, outName }) {
 }
 
 /**
+ * Combine individual pages in a custom order.
+ * pages: [{ file, page (0-based, ignored for images), rotate (0/90/180/270, added to the page's own rotation) }]
+ */
+export async function mergePages({ pages, outDir, outName }) {
+  const [{ name, bytes }] = await buildMergePages({ pages, outName });
+  return [await writeUnique(outDir, name, '.pdf', bytes)];
+}
+
+/** Build the combined PDF in memory (used for both preview and save). */
+export async function buildMergePages({ pages, outName }) {
+  if (!pages?.length) throw new Error('There are no pages to combine');
+  const out = await PDFDocument.create();
+  const loaded = new Map();
+  for (const { file, page, rotate = 0 } of pages) {
+    const ext = path.extname(file).toLowerCase();
+    let added;
+    if (IMAGE_EXT.has(ext)) {
+      await addImagePage(out, file, { fitA4: true });
+      added = out.getPage(out.getPageCount() - 1);
+    } else {
+      if (!loaded.has(file)) loaded.set(file, await loadPdf(await fs.readFile(file), file));
+      const src = loaded.get(file);
+      if (page < 0 || page >= src.getPageCount()) throw new Error(`${path.basename(file)} has no page ${page + 1}`);
+      [added] = await out.copyPages(src, [page]);
+      out.addPage(added);
+    }
+    if (rotate % 360) added.setRotation(degrees((((added.getRotation().angle + rotate) % 360) + 360) % 360));
+  }
+  const bytes = await out.save({ useObjectStreams: true });
+  const base = outName?.trim() || `${stem(pages[0].file)}-combined`;
+  return [{ name: base.replace(/\.pdf$/i, ''), bytes }];
+}
+
+/**
  * Split a PDF.
  * mode: 'each' (one file per page) | 'every' (chunks of `every` pages) | 'ranges' (one file per range)
  * | 'extract' (all listed pages into one file)
  */
-export async function splitPdf({ file, outDir, mode = 'each', every = 1, ranges = '' }) {
+export async function splitPdf({ outDir, ...args }) {
+  const results = [];
+  for (const { name, bytes } of await buildSplit(args)) results.push(await writeUnique(outDir, name, '.pdf', bytes));
+  return results;
+}
+
+/** Build every split part in memory: [{ name, bytes, pages }] (used for both preview and save). */
+export async function buildSplit({ file, mode = 'each', every = 1, ranges = '' }) {
   const src = await loadPdf(await fs.readFile(file), file);
   const count = src.getPageCount();
   let groups;
@@ -99,7 +140,7 @@ export async function splitPdf({ file, outDir, mode = 'each', every = 1, ranges 
     const pages = await doc.copyPages(src, g.pages);
     pages.forEach((p) => doc.addPage(p));
     const bytes = await doc.save({ useObjectStreams: true });
-    results.push(await writeUnique(outDir, `${base}-${g.label}`, '.pdf', bytes));
+    results.push({ name: `${base}-${g.label}`, bytes, pages: g.pages.length });
   }
   return results;
 }
