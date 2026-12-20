@@ -61,7 +61,7 @@ Passport sizes included: **35×45 mm** (UK, EU/Schengen, Singapore, Australia, H
 | | |
 | --- | --- |
 | **PDF to Word** | Get an editable `.docx` with your text, headings and paragraphs. |
-| **Word to PDF** | Convert `.docx` instantly. If the free [LibreOffice](https://www.libreoffice.org/) is installed, Docsafe uses it automatically (still offline) for pixel-perfect layouts and to convert `.doc`, `.odt`, `.rtf`, PowerPoint and Excel files too. |
+| **Word to PDF** | Convert `.docx` instantly. If the free [LibreOffice](https://www.libreoffice.org/download/download-libreoffice/) is installed, Docsafe uses it automatically (still offline) for pixel-perfect layouts and to convert `.doc`, `.odt`, `.rtf`, PowerPoint and Excel files too. |
 | **PDF to images** | Save each page as PNG or JPG at screen, standard or print quality. |
 
 ## Install
@@ -94,7 +94,9 @@ To uninstall the zip version, just delete the folder.
 
 ### Optional: install LibreOffice for best Word → PDF
 Docsafe converts `.docx` on its own. For exact layouts, or for `.doc`, PowerPoint and Excel files, install
-[LibreOffice](https://www.libreoffice.org/download/download/) (free). Docsafe detects it automatically.
+[LibreOffice](https://www.libreoffice.org/download/download-libreoffice/) (free). Docsafe detects it automatically, no setup needed.
+
+**[⬇ Download LibreOffice](https://www.libreoffice.org/download/download-libreoffice/)** (choose *Windows x86_64*, run the installer, then restart Docsafe).
 
 ## Privacy you can verify
 

@@ -119,6 +119,8 @@ handle('pick-folder', async (defaultPath) => {
 
 handle('show-in-folder', (p) => shell.showItemInFolder(p));
 handle('open-repo', () => shell.openExternal(REPO_URL));
+// Opens in the user's own browser; Docsafe itself still makes no network requests.
+handle('open-libreoffice-download', () => shell.openExternal('https://www.libreoffice.org/download/download-libreoffice/'));
 handle('capabilities', () => ({ libreOffice: Boolean(findLibreOffice()), version: app.getVersion() }));
 
 const TOOLS = {

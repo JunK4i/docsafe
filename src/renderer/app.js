@@ -241,7 +241,8 @@ function renderOptions() {
       el('label', {}, state.caps.libreOffice ? 'Using LibreOffice for best results' : 'Built-in converter'),
       el('div', { class: 'help' }, state.caps.libreOffice
         ? 'LibreOffice was found on this computer, so layout, fonts and tables are kept closely. It runs offline in the background. Works for .docx, .doc, .odt, .rtf, PowerPoint and Excel files.'
-        : 'Handles .docx with headings, lists, tables and pictures. For exact layouts, or for .doc, PowerPoint and Excel files, install the free LibreOffice and this app will use it automatically, still fully offline.')));
+        : 'Handles .docx with headings, lists, tables and pictures. For exact layouts, or for .doc, PowerPoint and Excel files, install the free LibreOffice and this app will use it automatically, still fully offline. Restart Docsafe after installing.'),
+      state.caps.libreOffice ? null : el('button', { class: 'secondary small', style: 'align-self:flex-start', onclick: () => window.api.openLibreOfficeDownload() }, 'Download LibreOffice (free)')));
   }
   box.replaceChildren(...fields);
 }

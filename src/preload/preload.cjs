@@ -18,5 +18,6 @@ contextBridge.exposeInMainWorld('api', {
   saveFlattenedPdf: (args) => call('save-flattened-pdf', args),
   showInFolder: (p) => call('show-in-folder', p),
   openRepo: () => call('open-repo'),
+  openLibreOfficeDownload: () => call('open-libreoffice-download'),
   capabilities: () => call('capabilities'),
 });
