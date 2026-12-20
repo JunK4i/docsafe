@@ -120,6 +120,13 @@ handle('pick-folder', async (defaultPath) => {
 handle('show-in-folder', (p) => shell.showItemInFolder(p));
 handle('open-repo', () => shell.openExternal(REPO_URL));
 // Opens in the user's own browser; Docsafe itself still makes no network requests.
+// Official government rule pages linked from the passport tool (opened in the user's browser).
+const OFFICIAL_HOSTS = ['gov.sg', 'gov.my', 'gov.uk', 'state.gov', 'gov.in', 'gov.au', 'canada.ca', 'gov.hk', 'gov.cn', 'gov.cz'];
+handle('open-official-link', (url) => {
+  const u = new URL(url);
+  if (u.protocol !== 'https:' || !OFFICIAL_HOSTS.some((h) => u.hostname === h || u.hostname.endsWith(`.${h}`))) throw new Error('Not an official link');
+  return shell.openExternal(u.href);
+});
 handle('open-libreoffice-download', () => shell.openExternal('https://www.libreoffice.org/download/download-libreoffice/'));
 handle('capabilities', () => ({ libreOffice: Boolean(findLibreOffice()), version: app.getVersion() }));
 

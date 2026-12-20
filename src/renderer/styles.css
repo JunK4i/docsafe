@@ -115,3 +115,11 @@ input[type=range] { accent-color: var(--accent); }
 .preview-page canvas { box-shadow: 0 2px 12px rgba(0,0,0,.18); background: #fff; }
 .preview-page figcaption { font-size: 12px; color: var(--muted); }
 .secondary:disabled { opacity: .5; cursor: default; }
+
+.pp-rules { margin-top: 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; font-size: 13px; line-height: 1.5; }
+.pp-rules h3 { font-size: 14px; margin: 0 0 6px; }
+.pp-rules h3 + ul { margin-top: 0; }
+.pp-rules ul { padding-left: 18px; margin: 0 0 10px; }
+.pp-out { background: var(--accent-soft); color: var(--accent); border-radius: 8px; padding: 8px 12px; margin: 8px 0; font-weight: 600; }
+.pp-note { background: color-mix(in srgb, #f59e0b 14%, transparent); border-radius: 8px; padding: 8px 12px; margin: 8px 0; }
+.pp-source { color: var(--muted); font-size: 12px; margin: 6px 0 0; }

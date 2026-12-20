@@ -143,8 +143,18 @@ await check('passport photo + 4x6 sheet', async () => {
   await new Promise((r) => setTimeout(r, 3000));
   await shot('screen-passport-done');
   const files = (await fs.readdir(work)).filter((f) => f.startsWith('selfie-'));
-  const metas = await Promise.all(files.map(async (f) => { const m = await sharp(path.join(work, f)).metadata(); return `${f} ${m.width}x${m.height} ${m.density}dpi`; }));
-  if (files.length !== 2) throw new Error(`expected 2 files, got ${J(metas)}`);
+  const metas = await Promise.all(files.map(async (f) => { const m = await sharp(path.join(work, f)).metadata(); const st = await fs.stat(path.join(work, f)); return `${f} ${m.width}x${m.height} ${m.density ?? '-'}dpi ${Math.round(st.size / 1024)}KB`; }));
+  if (!files.some((f) => f.includes('sg-online-400x514'))) throw new Error(`no Singapore online file: ${J(metas)}`);
+  // United States: square 1200 px, must be 240 KB or less.
+  await evaluate(`(() => { const s = document.getElementById('opt-preset'); s.value = 'us'; s.dispatchEvent(new Event('change')); })()`);
+  await sleep(300);
+  await shot('screen-passport-us');
+  await evaluate(`document.getElementById('run').click()`);
+  await sleep(3000);
+  const us = (await fs.readdir(work)).find((f) => f.includes('us-online-1200x1200'));
+  const usSize = (await fs.stat(path.join(work, us))).size;
+  if (usSize > 240 * 1024) throw new Error(`US file too big: ${usSize}`);
+  metas.push(`${us} ${Math.round(usSize / 1024)}KB`);
   return metas;
 });
 console.log(report.join('\n'));

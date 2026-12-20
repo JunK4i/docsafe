@@ -3,16 +3,9 @@
 const MM_PER_IN = 25.4;
 const DPI = 300;
 
-// Sizes in mm. head = allowed chin-to-crown height in mm; crown = gap above the head in mm.
-// Rules change, so the UI tells people to double-check their country's current requirements.
-export const PRESETS = {
-  '35x45': { label: '35 × 45 mm: UK, EU/Schengen, Singapore, Australia, Hong Kong, India, NZ', w: 35, h: 45, head: [32, 36], crown: 3 },
-  us: { label: '2 × 2 in (51 × 51 mm): United States', w: 50.8, h: 50.8, head: [25.4, 35], crown: 6 },
-  '35x50': { label: '35 × 50 mm: Malaysia', w: 35, h: 50, head: [30, 36], crown: 5 },
-  '33x48': { label: '33 × 48 mm: China', w: 33, h: 48, head: [28, 33], crown: 4 },
-  '50x70': { label: '50 × 70 mm: Canada', w: 50, h: 70, head: [31, 36], crown: 12 },
-  '45x45': { label: '45 × 45 mm: Thailand visa (and similar square formats)', w: 45, h: 45, head: [30, 36], crown: 5 },
-};
+import { COUNTRIES } from './passport-rules.js';
+
+export const PRESETS = COUNTRIES;
 
 export const SHEETS = {
   '4x6': { label: '4 × 6 in (10 × 15 cm) photo print', w: 152.4, h: 101.6 },
@@ -45,21 +38,44 @@ export async function mountPassportEditor(root, path, getPreset) {
   };
   const tips = document.createElement('div');
   tips.className = 'pp-tips';
+  const rulesBox = document.createElement('div');
+  rulesBox.className = 'pp-rules';
+  let rulesFor = null;
+  function renderRules(p) {
+    if (rulesFor === p) return;
+    rulesFor = p;
+    const li = (t) => { const e = document.createElement('li'); e.textContent = t; return e; };
+    const h = (t) => { const e = document.createElement('h3'); e.textContent = t; return e; };
+    const ul = (items) => { const e = document.createElement('ul'); e.append(...items.map(li)); return e; };
+    const parts = [h(`${p.label}: requirements`), ul(p.rules)];
+    if (p.digital) {
+      const limit = [p.digital.minBytes && `at least ${fmtBytes(p.digital.minBytes)}`, p.digital.maxBytes && `under ${fmtBytes(p.digital.maxBytes)}`].filter(Boolean).join(' and ');
+      parts.push(Object.assign(document.createElement('p'), { className: 'pp-out', textContent: `Docsafe saves an online upload file at exactly ${p.digital.w} × ${p.digital.h} pixels${limit ? `, ${limit}` : ''}, plus a 300 dpi print version.` }));
+    }
+    if (p.onlineNote) parts.push(Object.assign(document.createElement('p'), { className: 'pp-note', textContent: p.onlineNote }));
+    if (p.tips.length) parts.push(h('Tips'), ul(p.tips));
+    const src = document.createElement('p');
+    src.className = 'pp-source';
+    const a = Object.assign(document.createElement('button'), { className: 'link', textContent: p.source.name });
+    a.onclick = () => window.api.openOfficialLink(p.source.url);
+    src.append('Source: ', a, '. Rules change, so check before you submit.');
+    parts.push(src);
+    rulesBox.replaceChildren(...parts);
+  }
   tips.innerHTML = `
     <strong>How to line it up</strong>
     <ol>
       <li>Drag the photo so your face sits inside the oval, centred on the dashed line.</li>
       <li>Zoom until the top of your head touches the top line and your chin falls between the two lower lines.</li>
       <li>Use Straighten if your head is tilted. Eyes should be level.</li>
-    </ol>
-    <p>Use a plain, light background, even lighting, and a neutral expression. Rules change, so check your country's current photo requirements before printing.</p>`;
+    </ol>`;
   const controls = document.createElement('div');
   controls.className = 'pp-controls';
   controls.append(control('Zoom', zoom), control('Straighten', rotate), control('Brightness', bright), reset, tips);
   const wrap = document.createElement('div');
   wrap.className = 'passport';
   wrap.append(canvas, controls);
-  root.replaceChildren(wrap);
+  root.replaceChildren(wrap, rulesBox);
 
   const DISPLAY_H = 440;
   function size() {
@@ -131,6 +147,7 @@ export async function mountPassportEditor(root, path, getPreset) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     drawPhoto(ctx, w, h, w);
     drawGuides(ctx, w, h, p);
+    renderRules(p);
   }
 
   // Interaction: drag to move, wheel to zoom.
@@ -160,14 +177,26 @@ export async function mountPassportEditor(root, path, getPreset) {
   return {
     render,
     set(v) { Object.assign(view, v); render(); },
-    /** Produce the final JPEG(s): one photo at 300 dpi, plus an optional print sheet. */
-    async export(sheetKey, cutLines = true) {
+    /**
+     * Produce the final files: the online upload file at the exact pixel size and within the
+     * file-size limits (when the country has one), a 300 dpi print photo, and an optional print sheet.
+     */
+    async export(sheetKey, cutLines = true, country = '') {
       const { p, w: displayW } = size();
+      const out = [];
+      const slug = country || 'passport';
+      if (p.digital) {
+        const { w: DW, h: DH, minBytes, maxBytes } = p.digital;
+        const dc = new OffscreenCanvas(DW, DH);
+        drawPhoto(dc.getContext('2d'), DW, DH, displayW);
+        out.push({ name: `${slug}-online-${DW}x${DH}`, data: await jpegWithin(dc, minBytes, maxBytes), dpi: 0 });
+      }
       const W = px(p.w);
       const H = px(p.h);
       const photo = new OffscreenCanvas(W, H);
       drawPhoto(photo.getContext('2d'), W, H, displayW);
-      const out = [{ name: `passport-${p.w === 50.8 ? '2x2in' : `${p.w}x${p.h}mm`}`, data: await toJpeg(photo) }];
+      const sizeLabel = p.w === 50.8 ? '2x2in' : `${p.w}x${p.h}mm`;
+      out.push({ name: `${slug}-print-${sizeLabel}`, data: await toJpeg(photo), dpi: DPI });
       const sheet = SHEETS[sheetKey];
       if (sheet && sheet.w) {
         const SW = px(sheet.w);
@@ -194,11 +223,33 @@ export async function mountPassportEditor(root, path, getPreset) {
             }
           }
         }
-        out.push({ name: `print-sheet-${sheetKey}-${rows * cols}-photos`, data: await toJpeg(c) });
+        out.push({ name: `${slug}-print-sheet-${sheetKey}-${rows * cols}-photos`, data: await toJpeg(c), dpi: DPI });
       }
       return out;
     },
   };
+}
+
+function fmtBytes(n) {
+  return n >= 1024 * 1024 ? `${n / 1024 / 1024} MB` : `${Math.round(n / 1024)} KB`;
+}
+
+/** Highest JPEG quality that fits under maxBytes (and, if possible, above minBytes). */
+async function jpegWithin(canvas, minBytes = 0, maxBytes = Infinity) {
+  const enc = async (q) => new Uint8Array(await (await canvas.convertToBlob({ type: 'image/jpeg', quality: q })).arrayBuffer());
+  let best = await enc(0.95);
+  if (best.length <= maxBytes) return best; // also the largest we can make, for minBytes
+  let lo = 0.3;
+  let hi = 0.95;
+  best = await enc(lo);
+  for (let i = 0; i < 7; i++) {
+    const mid = (lo + hi) / 2;
+    const data = await enc(mid);
+    if (data.length <= maxBytes) { best = data; lo = mid; } else { hi = mid; }
+  }
+  if (best.length > maxBytes) throw new Error(`Could not get the photo under ${fmtBytes(maxBytes)}`);
+  if (best.length < minBytes) console.warn('photo is smaller than the minimum file size');
+  return best;
 }
 
 async function toJpeg(canvas) {

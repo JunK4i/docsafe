@@ -49,11 +49,13 @@ behind a company firewall, or with the Wi-Fi switched off.
 | --- | --- |
 | **Compress photos** | Make photos small enough for email and upload forms. Resize, set quality, or convert to JPG, WebP or PNG. Works with iPhone HEIC photos. |
 | **Removes hidden data** | GPS location and camera details are stripped by default, so a photo doesn't reveal where you live. |
-| **Passport photo** | Crop a selfie to the official size with on-screen head and chin guides. Saves a 300 dpi photo for online applications plus a 4×6 in (or A4) print sheet with cut lines. Print it at any photo kiosk for a fraction of a studio's price. |
+| **Passport photo** | Crop a photo to your country's official size with on-screen head and chin guides, and see that country's requirements as you go. Saves the exact online upload file, a 300 dpi print photo, plus a 4×6 in (or A4) print sheet with cut lines. Print it at any photo kiosk for a fraction of a studio's price. |
 | **Photos to PDF** | Turn receipts, IDs or whiteboard shots into one tidy PDF. |
 
-Passport sizes included: **35×45 mm** (UK, EU/Schengen, Singapore, Australia, Hong Kong, India, NZ),
-**2×2 in** (US), **35×50 mm** (Malaysia), **33×48 mm** (China), **50×70 mm** (Canada) and **45×45 mm**.
+Countries included, each with its official requirements, tips and a link to the government source:
+**Singapore** (ICA online file at exactly 400×514 px), **Malaysia**, **United Kingdom**, **United States** (2×2 in, 1200×1200 px under 240 KB),
+**India** (630×810 px), **Australia**, **Canada**, **Hong Kong** and **China**, plus **Schengen/EU**. Where a country has an online upload spec,
+Docsafe saves a file at the exact pixel size and within the file-size limit, alongside the print version.
 
 ![Passport photo tool](docs/passport.png)
 
