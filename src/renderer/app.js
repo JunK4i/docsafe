@@ -1,4 +1,5 @@
 import { renderPages } from './pdf-render.js';
+import { mountPassportEditor, PRESETS, SHEETS } from './passport.js';
 
 const IMAGE_EXT = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'tif', 'tiff', 'heic', 'avif'];
 const OFFICE_EXT = ['docx', 'doc', 'odt', 'rtf', 'pptx', 'ppt', 'xlsx', 'xls', 'odp', 'ods', 'txt'];
@@ -42,6 +43,16 @@ const TOOLS = [
       { key: 'maxDim', type: 'select', label: 'Resize longest side', value: '2048', choices: [['0', 'Keep original size'], ['3840', '3840 px (4K)'], ['2048', '2048 px'], ['1600', '1600 px'], ['1280', '1280 px'], ['1024', '1024 px'], ['800', '800 px']] },
       { key: 'format', type: 'select', label: 'Save as', value: 'keep', choices: [['keep', 'Same format as original'], ['jpeg', 'JPG (works everywhere)'], ['webp', 'WebP (smaller)'], ['png', 'PNG']] },
       { key: 'keepMetadata', type: 'checkbox', label: 'Keep location and camera details', value: false },
+    ],
+  },
+  {
+    id: 'passport', icon: '☺', title: 'Passport photo',
+    desc: 'Crop a photo to the exact passport or visa size, with face guides, and get a print sheet you can print at home or at any photo kiosk.',
+    accept: 'image', exts: IMAGE_EXT, multiple: false, custom: 'passport',
+    options: [
+      { key: 'preset', type: 'select', label: 'Photo size', value: '35x45', choices: Object.entries(PRESETS).map(([k, v]) => [k, v.label]) },
+      { key: 'sheet', type: 'select', label: 'Print sheet', value: '4x6', choices: Object.entries(SHEETS).map(([k, v]) => [k, v.label]), help: 'A 4 × 6 in print costs very little at photo kiosks. The photo is also saved on its own for online applications.' },
+      { key: 'cutLines', type: 'checkbox', label: 'Draw cut lines on the print sheet', value: true },
     ],
   },
   {
@@ -168,6 +179,7 @@ function renderFiles() {
       ),
     ),
   );
+  mountEditor();
   $('outdir-row').hidden = !files.length;
   $('outdir').textContent = state.outDir ?? '';
   $('outdir').title = state.outDir ?? '';
@@ -177,7 +189,24 @@ function renderFiles() {
 function updateRun() {
   const need = state.tool.minFiles ?? 1;
   $('run').disabled = state.busy || state.files.length < need;
-  $('run').textContent = state.tool.title;
+  $('run').textContent = state.tool.custom === 'passport' ? 'Save passport photo' : state.tool.title;
+}
+
+// ---------- Passport editor ----------
+let editorFor = null;
+async function mountEditor() {
+  const box = $('editor');
+  const file = state.tool.custom === 'passport' ? state.files[0] : null;
+  if (!file) { box.replaceChildren(); state.editor = null; editorFor = null; return; }
+  if (editorFor === file.path && state.editor) return;
+  editorFor = file.path;
+  box.replaceChildren(el('div', { class: 'status' }, el('span', { class: 'spinner' }), 'Loading photo…'));
+  try {
+    state.editor = await mountPassportEditor(box, file.path, () => PRESETS[state.opts.preset] ?? PRESETS['35x45']);
+  } catch (err) {
+    box.replaceChildren();
+    setStatus(`Could not open this photo: ${err.message}`, true);
+  }
 }
 
 // ---------- Options ----------
@@ -187,7 +216,7 @@ function renderOptions() {
     .filter((o) => !o.showIf || o.showIf(state.opts))
     .map((o) => {
       const id = `opt-${o.key}`;
-      const set = (v) => { state.opts[o.key] = v; if (state.tool.options.some((x) => x.showIf)) renderOptions(); };
+      const set = (v) => { state.opts[o.key] = v; if (state.tool.options.some((x) => x.showIf)) renderOptions(); state.editor?.render(); };
       if (o.type === 'checkbox') {
         return el('div', { class: 'field check' },
           el('input', { type: 'checkbox', id, checked: Boolean(state.opts[o.key]), onchange: (e) => set(e.target.checked) }),
@@ -256,7 +285,11 @@ async function run() {
   setStatus('Working…', false, true);
   try {
     let results;
-    if (tool.id === 'pdfToImages' || (tool.id === 'compressPdf' && opts.level === 'flatten')) {
+    if (tool.id === 'passport') {
+      if (!state.editor) throw new Error('The photo is still loading');
+      const images = await state.editor.export(opts.sheet, opts.cutLines);
+      results = await window.api.saveImages({ outDir, base: baseName(paths[0]), images: images.map((i) => ({ ...i, ext: '.jpg', dpi: 300 })) });
+    } else if (tool.id === 'pdfToImages' || (tool.id === 'compressPdf' && opts.level === 'flatten')) {
       results = await runRendererTool(tool, state.files, opts, outDir);
     } else {
       const args = { ...opts, outDir };

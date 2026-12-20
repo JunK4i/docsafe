@@ -16,6 +16,7 @@ contract to a server you know nothing about. This app does the same jobs offline
 | **Split PDF** | Every page, every N pages, by ranges (`1-3, 5, 8-`), or extract chosen pages. |
 | **Compress PDF** | Shrinks the photos inside a PDF and keeps text sharp. A "Maximum" mode flattens pages to images for scans. |
 | **Compress photos** | JPG, PNG, WebP, HEIC and more. Resize, pick quality, convert format. Removes GPS location and camera details by default. |
+| **Passport photo** | Crop to passport and visa sizes (35×45 mm, 2×2 in, Canada, China, Malaysia and more) with head-size guides. Saves the photo at 300 dpi plus a 4×6 in or A4 print sheet with cut lines. |
 | **Photos to PDF** | One photo per page, A4 or original size. |
 | **PDF to Word** | Text, headings and paragraphs become an editable `.docx`. Complex layouts may need tidying. Scanned PDFs (no text layer) are not supported yet. |
 | **Word to PDF** | `.docx` works out of the box. If [LibreOffice](https://www.libreoffice.org/) is installed, the app uses it automatically (still offline) for exact layouts and for `.doc`, `.odt`, `.rtf`, PowerPoint and Excel files. |

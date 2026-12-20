@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('api', {
   pathForFile: (file) => webUtils.getPathForFile(file),
   run: (tool, args) => call('run-tool', tool, args),
   readFile: (p) => call('read-file', p),
+  imagePreview: (p) => call('image-preview', p),
   saveImages: (args) => call('save-images', args),
   saveFlattenedPdf: (args) => call('save-flattened-pdf', args),
   showInFolder: (p) => call('show-in-folder', p),

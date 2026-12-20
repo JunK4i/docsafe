@@ -66,3 +66,16 @@ input[type=range] { accent-color: var(--accent); }
 .note { margin-top: 14px; font-size: 12px; color: var(--muted); line-height: 1.4; }
 .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -2px; margin-right: 6px; }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+#editor:empty { display: none; }
+.passport { display: flex; gap: 24px; margin-top: 16px; align-items: flex-start; flex-wrap: wrap; }
+.passport-canvas { border-radius: 4px; box-shadow: 0 0 0 1px var(--line), 0 6px 20px rgba(0,0,0,.12); cursor: grab; touch-action: none; background: #fff; }
+.passport-canvas:active { cursor: grabbing; }
+.passport-canvas:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.pp-controls { flex: 1; min-width: 260px; display: flex; flex-direction: column; gap: 12px; }
+.pp-control { display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: 13px; }
+.pp-controls > button { align-self: flex-start; }
+.pp-tips { font-size: 12px; color: var(--muted); line-height: 1.45; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; }
+.pp-tips strong { color: var(--text); }
+.pp-tips ol { padding-left: 18px; margin: 6px 0; }
+.pp-tips p { margin: 6px 0 0; }

@@ -1,5 +1,6 @@
 import { app, BrowserWindow, ipcMain, dialog, shell, session, Menu } from 'electron';
 import fs from 'node:fs/promises';
+import sharp from 'sharp';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { mergePdfs, splitPdf, compressPdf, imagesToPdf, pdfFromJpegPages } from './tools/pdf.mjs';
@@ -142,8 +143,22 @@ handle('read-file', async (p) => {
 });
 handle('save-images', async ({ outDir, base, images }) => {
   const saved = [];
-  for (const { name, ext, data } of images) saved.push(await writeUnique(outDir, `${base}-${name}`, ext, Buffer.from(data)));
+  for (const { name, ext, data, dpi } of images) {
+    let bytes = Buffer.from(data);
+    // Print shops read the DPI tag to get the physical size right (e.g. 35x45 mm at 300 dpi).
+    if (dpi) bytes = await sharp(bytes).withMetadata({ density: dpi }).jpeg({ quality: 95, chromaSubsampling: '4:4:4' }).toBuffer();
+    saved.push(await writeUnique(outDir, `${base}-${name}`, ext, bytes));
+  }
   return saved;
+});
+// Decode any supported photo (including HEIC) to an upright JPEG the UI can draw.
+handle('image-preview', async (p) => {
+  const buf = await sharp(await fs.readFile(p), { failOn: 'none' })
+    .rotate()
+    .resize({ width: 4000, height: 4000, fit: 'inside', withoutEnlargement: true })
+    .jpeg({ quality: 95 })
+    .toBuffer();
+  return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
 });
 handle('save-flattened-pdf', async ({ outDir, source, pages }) => {
   const before = (await fs.stat(source)).size;

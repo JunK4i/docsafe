@@ -41,6 +41,12 @@ await fs.writeFile(docx, await Packer.toBuffer(new Document({ sections: [{ child
   new Table({ rows: [new TableRow({ children: [new TableCell({ children: [new Paragraph('Rent')] }), new TableCell({ children: [new Paragraph('$1,000')] })] })] }),
 ] }] })));
 
+const face = path.join(work, 'selfie.png');
+await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1600">
+  <rect width="1200" height="1600" fill="#dfe6ee"/><ellipse cx="600" cy="640" rx="230" ry="300" fill="#e0b48f"/>
+  <ellipse cx="600" cy="400" rx="250" ry="140" fill="#3b2a20"/><circle cx="520" cy="610" r="22" fill="#222"/><circle cx="680" cy="610" r="22" fill="#222"/>
+  <path d="M530 790 Q600 830 670 790" stroke="#933" stroke-width="12" fill="none"/><rect x="330" y="980" width="540" height="620" rx="120" fill="#335"/></svg>`)).png().toFile(face);
+
 // ---- CDP ----
 const targets = await (await fetch('http://127.0.0.1:9333/json')).json();
 const page = targets.find((t) => t.type === 'page' && t.url.endsWith('index.html'));
@@ -98,5 +104,17 @@ for (const [tool, files] of [['merge', [a, photo, b]], ['compressImage', [photo]
 await evaluate(`document.getElementById('run').click()`);
 await new Promise((r) => setTimeout(r, 2500));
 await shot('screen-split-done');
+await check('passport photo + 4x6 sheet', async () => {
+  await evaluate(`(async () => { __lfh.selectTool('passport'); await __lfh.addPaths(${J([face])}); })()`);
+  for (let i = 0; i < 40 && !(await evaluate('Boolean(document.querySelector(".passport-canvas"))')); i++) await new Promise((r) => setTimeout(r, 100));
+  await shot('screen-passport');
+  await evaluate(`document.getElementById('run').click()`);
+  await new Promise((r) => setTimeout(r, 3000));
+  await shot('screen-passport-done');
+  const files = (await fs.readdir(work)).filter((f) => f.startsWith('selfie-'));
+  const metas = await Promise.all(files.map(async (f) => { const m = await sharp(path.join(work, f)).metadata(); return `${f} ${m.width}x${m.height} ${m.density}dpi`; }));
+  if (files.length !== 2) throw new Error(`expected 2 files, got ${J(metas)}`);
+  return metas;
+});
 console.log(report.join('\n'));
 ws.close();
