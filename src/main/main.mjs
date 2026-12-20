@@ -219,7 +219,17 @@ handle('segment-person', async (bytes) => (await import('./tools/segment.mjs')).
 // ---------- App lifecycle ----------
 app.whenReady().then(() => {
   blockNetwork(session.defaultSession);
-  if (app.isPackaged) Menu.setApplicationMenu(null);
+  if (process.platform === 'darwin') {
+    // macOS needs a menu bar for Cmd+Q, copy and paste, and window shortcuts to work.
+    Menu.setApplicationMenu(Menu.buildFromTemplate([
+      { role: 'appMenu' },
+      { role: 'editMenu' },
+      ...(app.isPackaged ? [] : [{ role: 'viewMenu' }]),
+      { role: 'windowMenu' },
+    ]));
+  } else if (app.isPackaged) {
+    Menu.setApplicationMenu(null);
+  }
   createWindow();
   app.on('activate', () => BrowserWindow.getAllWindows().length === 0 && createWindow());
 });

@@ -1,5 +1,5 @@
 import fs from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
@@ -16,9 +16,25 @@ export function findLibreOffice() {
       if (base) candidates.push(path.join(base, 'LibreOffice', 'program', 'soffice.exe'));
     }
   } else if (process.platform === 'darwin') {
-    candidates.push('/Applications/LibreOffice.app/Contents/MacOS/soffice');
+    candidates.push('/Applications/LibreOffice.app/Contents/MacOS/soffice', path.join(os.homedir(), 'Applications/LibreOffice.app/Contents/MacOS/soffice'));
   } else {
-    candidates.push('/usr/bin/soffice', '/usr/local/bin/soffice', '/usr/bin/libreoffice', '/snap/bin/libreoffice');
+    candidates.push(
+      '/usr/bin/soffice', '/usr/local/bin/soffice', '/usr/bin/libreoffice', '/usr/lib/libreoffice/program/soffice',
+      '/snap/bin/libreoffice', '/var/lib/flatpak/exports/bin/org.libreoffice.LibreOffice',
+      path.join(os.homedir(), '.local/share/flatpak/exports/bin/org.libreoffice.LibreOffice'),
+    );
+    // The official .deb/.rpm packages from libreoffice.org install to /opt/libreoffice<version>.
+    try {
+      for (const d of readdirSync('/opt').filter((n) => n.startsWith('libreoffice')).sort().reverse()) {
+        candidates.push(path.join('/opt', d, 'program', 'soffice'));
+      }
+    } catch { /* no /opt */ }
+  }
+  // Apps started from a Linux desktop or the macOS Dock don't see the shell's PATH, so check it last.
+  if (process.platform !== 'win32') {
+    for (const dir of (process.env.PATH ?? '').split(path.delimiter).filter(Boolean)) {
+      candidates.push(path.join(dir, 'soffice'), path.join(dir, 'libreoffice'));
+    }
   }
   return candidates.find((c) => existsSync(c)) ?? null;
 }

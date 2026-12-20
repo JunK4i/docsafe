@@ -2,12 +2,27 @@
 // The result is a visual signature stamped into the PDF, not a certificate-based digital signature.
 import { openPdfViewer } from './pdf-render.js';
 
-const FONTS = [
-  ['Segoe Script', 'Segoe Script'],
-  ['Ink Free', 'Ink Free'],
-  ['Lucida Handwriting', 'Lucida Handwriting'],
-  ['Gabriola', 'Gabriola'],
+// Handwriting fonts that ship with Windows, macOS and common Linux desktops. Only the ones
+// installed on this computer are offered; the generic cursive font is always there as a fallback.
+const FONT_CANDIDATES = [
+  'Segoe Script', 'Ink Free', 'Lucida Handwriting', 'Gabriola', // Windows
+  'Snell Roundhand', 'Bradley Hand', 'Apple Chancery', 'Noteworthy', 'Savoye LET', // macOS
+  'Z003', 'URW Chancery L', 'TeX Gyre Chorus', // Linux (URW / TeX Gyre fonts)
 ];
+const isInstalled = (() => {
+  const ctx = document.createElement('canvas').getContext('2d');
+  const sample = 'Signature Wqgy 0123';
+  const width = (font) => { ctx.font = `40px ${font}`; return ctx.measureText(sample).width; };
+  const bases = ['monospace', 'serif', 'sans-serif'].map((b) => [b, width(b)]);
+  // A font is installed if text in it measures differently from every generic fallback.
+  return (family) => bases.some(([b, w]) => width(`"${family}", ${b}`) !== w);
+})();
+let fonts;
+const availableFonts = () => {
+  fonts ??= FONT_CANDIDATES.filter(isInstalled).map((f) => [`"${f}", cursive`, f]);
+  if (!fonts.length) fonts = [['cursive', 'Handwriting']];
+  return fonts;
+};
 const INKS = [['#111827', 'Black'], ['#1d3fbf', 'Blue']];
 const PAD_W = 480;
 const PAD_H = 160;
@@ -138,9 +153,9 @@ export async function mountSignEditor(root, path) {
 
   // ---------- Signature: type ----------
   const nameInput = h('input', { type: 'text', placeholder: 'Type your name', oninput: () => updateSignature() });
-  const fontSelect = h('select', { onchange: () => updateSignature() }, FONTS.map(([v, label]) => {
+  const fontSelect = h('select', { onchange: () => updateSignature() }, availableFonts().map(([v, label]) => {
     const o = h('option', { value: v }, label);
-    o.style.fontFamily = `"${v}"`;
+    o.style.fontFamily = v;
     return o;
   }));
   const typeInk = h('select', { onchange: (e) => { ink = e.target.value; inkSelect.value = ink; recolourPad(); updateSignature(); } },
@@ -151,7 +166,7 @@ export async function mountSignEditor(root, path) {
     const text = nameInput.value.trim();
     if (!text) return null;
     const size = 64 * OUT_SCALE;
-    const font = `${size}px "${fontSelect.value}", "Segoe Script", cursive`;
+    const font = `${size}px ${fontSelect.value}`;
     const m = document.createElement('canvas').getContext('2d');
     m.font = font;
     const w = Math.ceil(m.measureText(text).width + size);
