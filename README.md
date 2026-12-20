@@ -12,6 +12,8 @@
 <p align="center">
   <a href="https://github.com/JunK4i/docsafe/releases/latest"><b>⬇ Download for Windows</b></a>
   ·
+  <a href="https://github.com/JunK4i/docsafe/releases/download/v0.2.0/docsafe-30s-landscape.mp4">Demo video</a>
+  ·
   <a href="#install">Install guide</a>
   ·
   <a href="#privacy-you-can-verify">Privacy</a>
@@ -22,6 +24,8 @@
 </p>
 
 ![Docsafe combining PDFs](docs/screenshot.png)
+
+<p align="center"><a href="https://github.com/JunK4i/docsafe/releases/download/v0.2.0/docsafe-30s-landscape.mp4"><b>▶ Watch the 30-second demo</b></a> (MP4, 37 MB)</p>
 
 ---
 
