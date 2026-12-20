@@ -42,7 +42,7 @@ async function photo(name, w = 3000, h = 2000) {
 }
 
 before(async () => {
-  dir = await fs.mkdtemp(path.join(os.tmpdir(), 'lfh-test-'));
+  dir = await fs.mkdtemp(path.join(os.tmpdir(), 'docsafe-test-'));
 });
 
 test('parseRanges', () => {

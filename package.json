@@ -1,6 +1,6 @@
 {
-  "name": "local-file-helper",
-  "productName": "Local File Helper",
+  "name": "docsafe",
+  "productName": "Docsafe",
   "version": "0.1.0",
   "description": "Offline PDF, photo and document tools. Your files never leave your computer.",
   "main": "src/main/main.mjs",
@@ -26,11 +26,11 @@
   "author": "JunK4i",
   "repository": {
     "type": "git",
-    "url": "https://github.com/JunK4i/local-file-helper.git"
+    "url": "https://github.com/JunK4i/docsafe.git"
   },
   "build": {
-    "appId": "io.github.junk4i.localfilehelper",
-    "productName": "Local File Helper",
+    "appId": "io.github.junk4i.docsafe",
+    "productName": "Docsafe",
     "directories": {
       "output": "dist",
       "buildResources": "build"
@@ -66,10 +66,10 @@
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
-      "artifactName": "LocalFileHelper-Setup-${version}.${ext}"
+      "artifactName": "Docsafe-Setup-${version}.${ext}"
     },
     "portable": {
-      "artifactName": "LocalFileHelper-Portable-${version}.${ext}"
+      "artifactName": "Docsafe-Portable-${version}.${ext}"
     },
     "publish": null
   }

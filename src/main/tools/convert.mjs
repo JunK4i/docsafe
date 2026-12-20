@@ -35,7 +35,7 @@ function run(cmd, args, timeoutMs) {
 
 /** Convert with a headless LibreOffice using a throwaway profile, so an open LibreOffice window doesn't interfere. */
 async function libreOfficeConvert(soffice, file, targetExt, filter) {
-  const work = await fs.mkdtemp(path.join(os.tmpdir(), 'lfh-'));
+  const work = await fs.mkdtemp(path.join(os.tmpdir(), 'docsafe-'));
   try {
     const profile = pathToFileURL(path.join(work, 'profile')).href;
     await run(

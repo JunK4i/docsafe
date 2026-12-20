@@ -9,7 +9,7 @@ import { wordToPdf, pdfToWord, findLibreOffice } from './tools/convert.mjs';
 import { stem, writeUnique } from './tools/util.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const REPO_URL = 'https://github.com/JunK4i/local-file-helper';
+const REPO_URL = 'https://github.com/JunK4i/docsafe';
 
 // ---------- Privacy lock-down ----------
 // The app never needs the network. Every request that is not a local file, data: or blob:
@@ -46,7 +46,7 @@ function createWindow() {
     height: 760,
     minWidth: 860,
     minHeight: 600,
-    title: 'Local File Helper',
+    title: 'Docsafe',
     backgroundColor: '#f6f7f9',
     icon: path.join(here, '../../build/icon.png'),
     webPreferences: {

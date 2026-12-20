@@ -1,4 +1,4 @@
-# Local File Helper
+# Docsafe
 
 Everyday PDF, photo and document tools that run **entirely on your computer**.
 No uploads, no accounts, no ads, no internet connection needed.
@@ -6,7 +6,9 @@ No uploads, no accounts, no ads, no internet connection needed.
 Most "free PDF tools" websites ask you to upload your passport scan, tax return or
 contract to a server you know nothing about. This app does the same jobs offline.
 
-![Screenshot](docs/screenshot.png)
+![Combine PDFs](docs/screenshot.png)
+
+![Passport photo](docs/passport.png)
 
 ## What it does
 
@@ -38,7 +40,7 @@ You can verify it yourself: the code is small, and the app works the same with y
 
 ## Download
 
-Get the Windows installer or the portable `.exe` from the [Releases](https://github.com/JunK4i/local-file-helper/releases) page.
+Get the Windows installer or the portable `.exe` from the [Releases](https://github.com/JunK4i/docsafe/releases) page.
 Builds are not code-signed yet, so Windows SmartScreen may say "Windows protected your PC". Click **More info** then **Run anyway**.
 
 ## Build from source
