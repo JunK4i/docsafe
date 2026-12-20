@@ -116,7 +116,7 @@ Want proof? Unplug your network and use it. Everything still works.
 
 - **PDF to Word** keeps text and structure but not complex layouts such as multi-column pages or text boxes.
 - **Scanned PDFs** have no text layer, so PDF to Word can't read them yet (OCR is on the roadmap).
-- **Passport photo** doesn't replace backgrounds, so take your photo against a plain, light wall.
+- **Passport photo** doesn't replace backgrounds, so take your photo against a plain white wall (most countries require white).
 - Password-protected PDFs need the password removed first.
 
 ## Roadmap
