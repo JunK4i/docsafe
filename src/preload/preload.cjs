@@ -16,7 +16,6 @@ contextBridge.exposeInMainWorld('api', {
   readFile: (p) => call('read-file', p),
   imagePreview: (p) => call('image-preview', p),
   saveImages: (args) => call('save-images', args),
-  saveFlattenedPdf: (args) => call('save-flattened-pdf', args),
   showInFolder: (p) => call('show-in-folder', p),
   openRepo: () => call('open-repo'),
   openOfficialLink: (url) => call('open-official-link', url),

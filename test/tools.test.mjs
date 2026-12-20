@@ -96,6 +96,42 @@ test('compress a photo-heavy PDF', async () => {
   assert.equal(await pageCount(res.path), 2);
 });
 
+test('compress PDF to a target size, and black and white', async () => {
+  const big = await photo('tgt.jpg', 3000, 2000);
+  const [pdf] = await imagesToPdf({ files: [big, big, big], outDir: dir, outName: 'tgt' });
+  const [res] = await compressPdf({ files: [pdf], outDir: dir, targetMB: 0.3 });
+  assert.ok(res.after <= 0.3 * 1024 * 1024, `got ${res.after}`);
+  assert.equal(await pageCount(res.path), 3);
+  const [bw] = await compressPdf({ files: [pdf], outDir: dir, level: 'balanced', grayscale: true });
+  const [color] = await compressPdf({ files: [pdf], outDir: dir, level: 'balanced' });
+  assert.ok(bw.after < color.after);
+});
+
+test('compress PDF handles PNG images, opaque transparency and CMYK', async () => {
+  const doc = await PDFDocument.create();
+  const raw = Buffer.alloc(1500 * 1000 * 4);
+  for (let i = 0; i < raw.length; i++) raw[i] = i % 4 === 3 ? 255 : ((i * 13) % 256) ^ ((Math.random() * 30) | 0);
+  const png = await sharp(raw, { raw: { width: 1500, height: 1000, channels: 4 } }).png().toBuffer();
+  const cmyk = await sharp(raw, { raw: { width: 1500, height: 1000, channels: 4 } }).removeAlpha().toColourspace('cmyk').jpeg({ quality: 95 }).toBuffer();
+  for (const img of [await doc.embedPng(png), await doc.embedJpg(cmyk)]) doc.addPage([600, 400]).drawImage(img, { x: 0, y: 0, width: 600, height: 400 });
+  const f = path.join(dir, 'mixed.pdf');
+  await fs.writeFile(f, await doc.save());
+  const [res] = await compressPdf({ files: [f], outDir: dir, level: 'balanced' });
+  assert.ok(res.after < res.before * 0.3, `${res.before} -> ${res.after}`);
+});
+
+test('compress PDF scan style (flatten)', async () => {
+  const f = await textPdf('flat.pdf', 2);
+  const [res] = await compressPdf({ files: [f], outDir: dir, level: 'flatten' });
+  assert.equal(await pageCount(res.path), 2);
+});
+
+test('compress photo to a target size', async () => {
+  const f = await photo('tgtphoto.jpg', 4000, 3000);
+  const [res] = await compressImages({ files: [f], outDir: dir, targetMB: 0.2 });
+  assert.ok(res.after <= 0.2 * 1024 * 1024 && !res.missedTarget, `got ${res.after}`);
+});
+
 test('compress a text-only PDF never grows it', async () => {
   const f = await textPdf('text.pdf', 3);
   const [res] = await compressPdf({ files: [f], outDir: dir, level: 'strong' });

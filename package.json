@@ -13,6 +13,7 @@
     "dist:win": "electron-builder --win --x64 --publish never"
   },
   "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
     "docx": "^9.18.0",
     "mammoth": "^1.13.1",
     "pdf-lib": "^1.17.1",

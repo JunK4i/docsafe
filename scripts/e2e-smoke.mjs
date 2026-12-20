@@ -88,11 +88,8 @@ await check('pdfToImages (renderer pdf.js)', () => evaluate(`(async () => {
   const pages = await renderPages(await api.readFile(${J(b)}), { dpi: 100 });
   return api.saveImages({ outDir: ${J(out)}, base: 'b', images: pages.map((p, i) => ({ name: 'page-' + (i + 1), ext: '.png', data: p.bytes })) });
 })()`));
-await check('flatten compression', () => evaluate(`(async () => {
-  const { renderPages } = await import('./pdf-render.js');
-  const pages = await renderPages(await api.readFile(${J(photoPdf)}), { dpi: 110, type: 'image/jpeg', quality: 0.6 });
-  return api.saveFlattenedPdf({ outDir: ${J(out)}, source: ${J(photoPdf)}, pages: pages.map((p) => ({ jpeg: p.bytes, widthPt: p.widthPt, heightPt: p.heightPt })) });
-})()`));
+await check('flatten compression', () => evaluate(`api.run('compressPdf', { files: ${J([photoPdf])}, outDir: ${J(out)}, level: 'flatten' })`));
+await check('compress PDF to target size', () => evaluate(`api.run('compressPdf', { files: ${J([photoPdf])}, outDir: ${J(out)}, targetMB: 0.2 })`));
 await check('network is blocked', () => evaluate(`fetch('https://example.com').then(() => 'NOT BLOCKED', (e) => 'blocked: ' + e.message)`));
 
 // Screenshots of a few screens, with files loaded through the same function the picker uses.

@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import sharp from 'sharp';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { mergePdfs, mergePages, buildMergePages, buildSplit, splitPdf, compressPdf, imagesToPdf, pdfFromJpegPages } from './tools/pdf.mjs';
+import { mergePdfs, mergePages, buildMergePages, buildSplit, splitPdf, compressPdf, imagesToPdf } from './tools/pdf.mjs';
 import { compressImages } from './tools/image.mjs';
 import { wordToPdf, pdfToWord, findLibreOffice } from './tools/convert.mjs';
 import { stem, writeUnique } from './tools/util.mjs';
@@ -155,7 +155,7 @@ handle('preview-tool', async (name, args) => {
   return parts.map(({ name: n, bytes, pages }) => ({ name: `${n}.pdf`, pages, bytes: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) }));
 });
 
-// Used by the renderer, which rasterises PDF pages with pdf.js (PDF to images, "flatten" compression).
+// Used by the renderer, which rasterises PDF pages with pdf.js (PDF to images).
 handle('read-file', async (p) => {
   const buf = await fs.readFile(p);
   return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
@@ -179,13 +179,6 @@ handle('image-preview', async (p) => {
     .toBuffer();
   return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
 });
-handle('save-flattened-pdf', async ({ outDir, source, pages }) => {
-  const before = (await fs.stat(source)).size;
-  const bytes = await pdfFromJpegPages(pages.map((p) => ({ ...p, jpeg: Buffer.from(p.jpeg) })));
-  const out = await writeUnique(outDir, `${stem(source)}-compressed`, '.pdf', bytes);
-  return { path: out, before, after: bytes.length };
-});
-
 // ---------- App lifecycle ----------
 app.whenReady().then(() => {
   blockNetwork(session.defaultSession);

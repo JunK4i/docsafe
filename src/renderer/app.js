@@ -31,8 +31,10 @@ const TOOLS = [
     accept: 'pdf', exts: ['pdf'], multiple: true,
     options: [
       { key: 'level', type: 'select', label: 'Compression', value: 'balanced', choices: [
-        ['light', 'Light: best quality'], ['balanced', 'Balanced: recommended'], ['strong', 'Strong: smallest with text kept'], ['flatten', 'Maximum: turn pages into images'] ],
-        help: 'Maximum works on any PDF, including scans, but text can no longer be selected or searched.' },
+        ['light', 'Light: best quality'], ['balanced', 'Balanced: recommended'], ['strong', 'Strong: smaller, text kept'], ['extreme', 'Extreme: smallest with text kept'], ['flatten', 'Scan style: turn pages into images'] ],
+        help: 'Text stays sharp and searchable on every level except Scan style, which works on any PDF but makes text unselectable.' },
+      { key: 'targetMB', type: 'number', label: 'Or make it smaller than (MB)', value: '', min: 0, placeholder: 'e.g. 2', help: 'Optional. Docsafe tries stronger settings until the file fits, for upload forms with a size limit. This overrides the level above.' },
+      { key: 'grayscale', type: 'checkbox', label: 'Convert pictures to black and white (much smaller)', value: false },
     ],
   },
   { group: 'Photos' },
@@ -44,6 +46,7 @@ const TOOLS = [
       { key: 'quality', type: 'range', label: 'Quality', value: 75, min: 30, max: 95, help: '75 looks the same to most people and is much smaller.' },
       { key: 'maxDim', type: 'select', label: 'Resize longest side', value: '2048', choices: [['0', 'Keep original size'], ['3840', '3840 px (4K)'], ['2048', '2048 px'], ['1600', '1600 px'], ['1280', '1280 px'], ['1024', '1024 px'], ['800', '800 px']] },
       { key: 'format', type: 'select', label: 'Save as', value: 'keep', choices: [['keep', 'Same format as original'], ['jpeg', 'JPG (works everywhere)'], ['webp', 'WebP (smaller)'], ['png', 'PNG']] },
+      { key: 'targetMB', type: 'number', label: 'Or make each photo smaller than (MB)', value: '', min: 0, placeholder: 'e.g. 0.5', help: 'Optional. Picks the best quality that fits, and shrinks the photo only if it has to. Overrides Quality.' },
       { key: 'keepMetadata', type: 'checkbox', label: 'Keep location and camera details', value: false },
     ],
   },
@@ -286,9 +289,6 @@ async function runRendererTool(tool, files, opts, outDir) {
         images: pages.map((p, i) => ({ name: `page-${String(i + 1).padStart(pad, '0')}`, ext, data: p.bytes })),
       });
       results.push(...saved);
-    } else {
-      const pages = await renderPages(bytes, { dpi: 110, type: 'image/jpeg', quality: 0.6, onPage: (n, t) => setStatus(`${prefix}flattening page ${n} of ${t}…`, false, true) });
-      results.push(await window.api.saveFlattenedPdf({ outDir, source: f.path, pages: pages.map((p) => ({ jpeg: p.bytes, widthPt: p.widthPt, heightPt: p.heightPt })) }));
     }
   }
   return results;
@@ -310,13 +310,14 @@ async function run() {
       if (!state.editor) throw new Error('The photo is still loading');
       const images = await state.editor.export(opts.sheet, opts.cutLines, opts.preset);
       results = await window.api.saveImages({ outDir, base: baseName(paths[0]), images: images.map((i) => ({ ...i, ext: '.jpg' })) });
-    } else if (tool.id === 'pdfToImages' || (tool.id === 'compressPdf' && opts.level === 'flatten')) {
+    } else if (tool.id === 'pdfToImages') {
       results = await runRendererTool(tool, state.files, opts, outDir);
     } else {
       const args = { ...opts, outDir };
       if (tool.multiple) args.files = paths; else args.file = paths[0];
       if (tool.id === 'compressImage') { args.maxDim = Number(opts.maxDim); args.quality = Number(opts.quality); }
       if (tool.id === 'split') args.every = Number(opts.every);
+      if (tool.id === 'compressPdf' || tool.id === 'compressImage') args.targetMB = Number(opts.targetMB) || 0;
       results = await window.api.run(tool.id, args);
     }
     showResults(results);
@@ -339,6 +340,8 @@ function showResults(results) {
     el('ul', {}, shown.map((r) => el('li', {},
       el('span', { class: 'name', title: r.path }, r.path.slice(Math.max(r.path.lastIndexOf('\\'), r.path.lastIndexOf('/')) + 1)),
       r.before ? el('span', { class: `saving${r.after >= r.before ? ' none' : ''}` }, `${fmtSize(r.before)} → ${fmtSize(r.after)}`) : null,
+      r.flattened ? el('span', { class: 'saving none', title: 'Pages were turned into images to reach the size' }, 'scan style') : null,
+      r.missedTarget ? el('span', { class: 'saving warn' }, 'still above target') : null,
       el('button', { class: 'secondary small', onclick: () => window.api.showInFolder(r.path) }, 'Show in folder'),
     ))),
     ...(items.length > shown.length ? [el('div', { class: 'note' }, `…and ${items.length - shown.length} more in the same folder.`)] : []),

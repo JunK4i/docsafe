@@ -44,12 +44,12 @@ behind a company firewall, or with the Wi-Fi switched off.
 | --- | --- |
 | **Combine PDFs** | Join PDFs, then drag individual pages into any order, rotate or remove them. Mix in photos or phone scans and they become pages too. Preview the final PDF before saving. |
 | **Split PDF** | Every page as its own file, every N pages, by ranges like `1-3, 5, 8-`, or pull out just the pages you need. Preview every resulting file before saving. |
-| **Compress PDF** | Shrinks the photos inside your PDF while keeping text sharp and searchable. Photo-heavy PDFs often shrink by more than half. A *Maximum* mode handles scanned documents too. |
+| **Compress PDF** | Shrinks the pictures inside your PDF (JPEG, PNG, CMYK and more) and removes leftover data, while keeping text sharp and searchable. Five levels from Light to Extreme, plus *Scan style* for scanned documents. Need it under an upload limit? Enter a size like 2 MB and Docsafe tries stronger settings until it fits. Optional black-and-white mode. |
 
 ### 🖼️ Photo tools
 | | |
 | --- | --- |
-| **Compress photos** | Make photos small enough for email and upload forms. Resize, set quality, or convert to JPG, WebP or PNG. Works with iPhone HEIC photos. |
+| **Compress photos** | Make photos small enough for email and upload forms. Resize, set quality, convert to JPG, WebP or PNG, or just enter a target size and let Docsafe pick the best quality that fits. Works with iPhone HEIC photos. |
 | **Removes hidden data** | GPS location and camera details are stripped by default, so a photo doesn't reveal where you live. |
 | **Passport photo** | Crop a photo to your country's official size with on-screen head and chin guides, and see that country's requirements as you go. Saves the exact online upload file, a 300 dpi print photo, plus a 4×6 in (or A4) print sheet with cut lines. Print it at any photo kiosk for a fraction of a studio's price. |
 | **Photos to PDF** | Turn receipts, IDs or whiteboard shots into one tidy PDF. |
