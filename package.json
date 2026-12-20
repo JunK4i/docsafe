@@ -2,7 +2,7 @@
   "name": "docsafe",
   "productName": "Docsafe",
   "version": "0.2.0",
-  "description": "Private, offline PDF and photo tools for Windows. Merge, split, compress, convert and crop passport photos without uploading your documents anywhere.",
+  "description": "Private, offline PDF and photo tools for Windows. Merge, split, compress, convert, sign and password-protect PDFs, and crop passport photos, without uploading your documents anywhere.",
   "main": "src/main/main.mjs",
   "type": "module",
   "license": "MIT",
@@ -14,9 +14,11 @@
   },
   "dependencies": {
     "@napi-rs/canvas": "^1.2.1",
+    "@neslinesli93/qpdf-wasm": "^0.3.1",
     "@tesseract.js-data/eng": "^1.0.0",
     "docx": "^9.18.0",
     "mammoth": "^1.13.1",
+    "onnxruntime-web": "^1.31.1",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^6.5.438",
     "sharp": "^0.35.6",
@@ -45,7 +47,9 @@
       "!**/*.map",
       "!**/node_modules/tesseract.js-core/*.wasm.js",
       "!**/node_modules/tesseract.js-core/*-lstm.{js,wasm}",
-      "!**/node_modules/@tesseract.js-data/eng/4.0.0/**"
+      "!**/node_modules/@tesseract.js-data/eng/4.0.0/**",
+      "!**/node_modules/onnxruntime-web/dist/!(ort.node.min.mjs|ort.node.min.js|ort-wasm-simd-threaded.mjs|ort-wasm-simd-threaded.wasm)",
+      "!**/node_modules/onnxruntime-web/{docs,lib}/**"
     ],
     "asarUnpack": [
       "**/node_modules/sharp/**/*",
@@ -62,7 +66,11 @@
       "**/node_modules/tesseract.js-core/**/*",
       "**/node_modules/wasm-feature-detect/**/*",
       "**/node_modules/zlibjs/**/*",
-      "**/node_modules/@tesseract.js-data/**/*"
+      "**/node_modules/@tesseract.js-data/**/*",
+      "**/node_modules/@neslinesli93/qpdf-wasm/**/*",
+      "**/node_modules/onnxruntime-web/**/*",
+      "**/node_modules/onnxruntime-common/**/*",
+      "src/main/models/**/*"
     ],
     "win": {
       "target": [

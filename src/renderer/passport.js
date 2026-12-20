@@ -19,9 +19,21 @@ function loadImage(bytes) {
   return createImageBitmap(new Blob([bytes], { type: 'image/jpeg' }));
 }
 
-/** Mounts the interactive editor into `root` for the photo at `path`. */
-export async function mountPassportEditor(root, path, getPreset) {
-  const img = await loadImage(await window.api.imagePreview(path));
+/** Background choices: 'keep' the photo as it is, or replace it with a plain colour. */
+export const BACKGROUNDS = {
+  keep: { label: 'Keep the photo\'s background' },
+  country: { label: 'Plain colour the country asks for' },
+  white: { label: 'Plain white', color: '#ffffff' },
+  grey: { label: 'Plain light grey', color: '#e6e6e6' },
+};
+
+/**
+ * Mounts the interactive editor into `root` for the photo at `path`.
+ * getBackground() returns a BACKGROUNDS key.
+ */
+export async function mountPassportEditor(root, path, getPreset, getBackground = () => 'keep') {
+  const jpeg = await window.api.imagePreview(path);
+  const img = await loadImage(jpeg);
   const view = { zoom: 1, ox: 0, oy: 0, angle: 0, brightness: 100 };
 
   const canvas = document.createElement('canvas');
@@ -36,6 +48,9 @@ export async function mountPassportEditor(root, path, getPreset) {
     wrap.append(label, input);
     return wrap;
   };
+  const bgStatus = document.createElement('div');
+  bgStatus.className = 'pp-bg-status';
+  bgStatus.hidden = true;
   const tips = document.createElement('div');
   tips.className = 'pp-tips';
   const rulesBox = document.createElement('div');
@@ -71,7 +86,7 @@ export async function mountPassportEditor(root, path, getPreset) {
     </ol>`;
   const controls = document.createElement('div');
   controls.className = 'pp-controls';
-  controls.append(control('Zoom', zoom), control('Straighten', rotate), control('Brightness', bright), reset, tips);
+  controls.append(bgStatus, control('Zoom', zoom), control('Straighten', rotate), control('Brightness', bright), reset, tips);
   const wrap = document.createElement('div');
   wrap.className = 'passport';
   wrap.append(canvas, controls);
@@ -87,11 +102,55 @@ export async function mountPassportEditor(root, path, getPreset) {
     return Math.max(W / img.width, H / img.height); // cover the frame at zoom 1
   }
 
+  // ---- Background replacement: the bundled model finds the person, offline, once per photo.
+  let cutout = null; // the photo with the background made transparent
+  let cutoutJob = null;
+  function bgColor() {
+    const key = getBackground();
+    if (key === 'country') return getPreset().bg ?? '#ffffff';
+    return BACKGROUNDS[key]?.color ?? null;
+  }
+  function showBgStatus(text, isError = false) {
+    bgStatus.hidden = !text;
+    bgStatus.classList.toggle('err', isError);
+    bgStatus.replaceChildren(...(text && !isError ? [Object.assign(document.createElement('span'), { className: 'spinner' })] : []), text);
+  }
+  function ensureCutout() {
+    cutoutJob ??= (async () => {
+      showBgStatus('Finding the person in the photo…');
+      try {
+        const { alpha } = await window.api.segmentPerson(jpeg);
+        const mask = await createImageBitmap(new Blob([alpha], { type: 'image/png' }));
+        const c = new OffscreenCanvas(img.width, img.height);
+        const ctx = c.getContext('2d');
+        // Turn the grey matte (white = person) into an alpha mask.
+        ctx.drawImage(mask, 0, 0, img.width, img.height);
+        const d = ctx.getImageData(0, 0, img.width, img.height);
+        const px = d.data;
+        for (let i = 0; i < px.length; i += 4) { px[i + 3] = px[i]; }
+        ctx.putImageData(d, 0, 0);
+        ctx.globalCompositeOperation = 'source-in';
+        ctx.drawImage(img, 0, 0);
+        cutout = c;
+        showBgStatus('');
+        render();
+        return c;
+      } catch (err) {
+        cutoutJob = null;
+        showBgStatus(`Could not replace the background: ${err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')}`, true);
+        throw err;
+      }
+    })();
+    return cutoutJob;
+  }
+
   /** Draw the photo with the current transform into a W×H context. */
   function drawPhoto(ctx, W, H, displayW) {
     const k = W / displayW; // display px -> output px
+    const color = bgColor();
+    const source = color && cutout ? cutout : img;
     ctx.save();
-    ctx.fillStyle = '#fff';
+    ctx.fillStyle = color ?? '#fff';
     ctx.fillRect(0, 0, W, H);
     ctx.filter = view.brightness === 100 ? 'none' : `brightness(${view.brightness}%)`;
     ctx.imageSmoothingQuality = 'high';
@@ -99,7 +158,7 @@ export async function mountPassportEditor(root, path, getPreset) {
     ctx.rotate((view.angle * Math.PI) / 180);
     const s = baseScale(W, H) * view.zoom;
     ctx.scale(s, s);
-    ctx.drawImage(img, -img.width / 2, -img.height / 2);
+    ctx.drawImage(source, -img.width / 2, -img.height / 2);
     ctx.restore();
   }
 
@@ -137,6 +196,7 @@ export async function mountPassportEditor(root, path, getPreset) {
   }
 
   function render() {
+    if (bgColor() && !cutout) ensureCutout().catch(() => {});
     const { p, w, h } = size();
     const dpr = window.devicePixelRatio || 1;
     canvas.width = w * dpr;
@@ -182,6 +242,7 @@ export async function mountPassportEditor(root, path, getPreset) {
      * file-size limits (when the country has one), a 300 dpi print photo, and an optional print sheet.
      */
     async export(sheetKey, cutLines = true, country = '') {
+      if (bgColor()) await ensureCutout();
       const { p, w: displayW } = size();
       const out = [];
       const slug = country || 'passport';

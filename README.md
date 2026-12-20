@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Private, offline PDF and photo tools for Windows.</strong><br />
-  Merge, split, compress, convert and crop passport photos without uploading your documents anywhere.
+  Merge, split, compress, convert, sign and password-protect PDFs, and crop passport photos, without uploading your documents anywhere.
 </p>
 
 <p align="center">
@@ -23,7 +23,7 @@
   <a href="CODE_SIGNING.md">Code signing policy</a>
 </p>
 
-![Docsafe combining PDFs](docs/screenshot.png)
+<p align="center"><a href="https://github.com/JunK4i/docsafe/releases/download/v0.2.0/docsafe-30s-landscape.mp4"><img src="docs/demo.gif" width="800" alt="30-second Docsafe demo: the tools, all working offline" /></a></p>
 
 <p align="center"><a href="https://github.com/JunK4i/docsafe/releases/download/v0.2.0/docsafe-30s-landscape.mp4"><b>▶ Watch the 30-second demo</b></a> (MP4, 37 MB)</p>
 
@@ -51,13 +51,18 @@ behind a company firewall, or with the Wi-Fi switched off.
 | **Combine PDFs** | Join PDFs, then see every page as a thumbnail: drag pages into any order, rotate or remove them. Mix in photos or phone scans and they become pages too. Preview the final PDF before saving. |
 | **Split PDF** | Every page as its own file, every N pages, by ranges like `1-3, 5, 8-`, or pull out just the pages you need. Preview every resulting file before saving. |
 | **Compress PDF** | Shrinks the pictures inside your PDF (JPEG, PNG, CMYK and more) and removes leftover data, while keeping text sharp and searchable. Five levels from Light to Extreme, plus *Scan style* for scanned documents. Need it under an upload limit? Enter a size like 2 MB and Docsafe tries stronger settings until it fits. Optional black-and-white mode. |
+| **Sign PDF** | Draw your signature with a mouse, pen or finger, type it in a handwriting font, or use a photo of it (the white paper is made see-through). Drag and resize it on a page preview, put it on as many pages as you need, and save a signed copy. This is a visual signature, like signing a printout. It is not a certificate-based digital signature. |
+| **Add a password** | Lock PDFs with a password using AES-256 encryption. Optionally block printing, copying or changes, with a separate permissions password. |
+| **Remove a password** | Save a copy of a protected PDF that opens without a password. You need to know the password: Docsafe doesn't crack PDFs. |
+
+![Docsafe combining PDFs](docs/screenshot.png)
 
 ### 🖼️ Photo tools
 | | |
 | --- | --- |
 | **Compress photos** | Make photos small enough for email and upload forms. Resize, set quality, convert to JPG, WebP or PNG, or just enter a target size and let Docsafe pick the best quality that fits. Works with iPhone HEIC photos. |
 | **Removes hidden data** | GPS location and camera details are stripped by default, so a photo doesn't reveal where you live. |
-| **Passport photo** | Crop a photo to your country's official size with on-screen head and chin guides, and see that country's requirements as you go. Saves the exact online upload file, a 300 dpi print photo, plus a 4×6 in (or A4) print sheet with cut lines. Print it at any photo kiosk for a fraction of a studio's price. |
+| **Passport photo** | Crop a photo to your country's official size with on-screen head and chin guides, and see that country's requirements as you go. Saves the exact online upload file, a 300 dpi print photo, plus a 4×6 in (or A4) print sheet with cut lines. Print it at any photo kiosk for a fraction of a studio's price. Optionally replace the background with plain white or light grey (or the colour your country asks for): a portrait-matting model bundled with the app finds you in the photo, on your computer. |
 | **Photos to PDF** | Turn receipts, IDs or whiteboard shots into one tidy PDF, one photo per page. Fit them on A4 pages with margins, or keep each page the size of its photo. Works with iPhone HEIC photos. |
 
 Countries included, each with its official requirements, tips and a link to the government source:
@@ -162,14 +167,15 @@ signing, and the privacy policy.
 
 - **PDF to Word** flows text top to bottom, so multi-column pages and text boxes come out as single-column text. Tables are recognised when they have ruled lines; tables without lines come out as text. Diagrams and charts become pictures. For the closest match, [use Microsoft Word](#best-pdf--word-results-use-microsoft-word).
 - **Text recognition** for scanned pages reads English. Handwriting and low-quality scans may come out with mistakes.
-- **Passport photo** doesn't replace backgrounds, so take your photo against a plain white wall (most countries require white).
-- Password-protected PDFs need the password removed first.
+- **Passport photo** background replacement works best on a head-and-shoulders photo against a fairly plain background. Check the edges around your hair before you submit, and retake the photo against a plain wall if they look wrong.
+- **Sign PDF** adds a visual signature only. It doesn't add a certificate-based (cryptographic) signature, so it can't prove who signed or show later changes.
+- Password-protected PDFs need the password removed (with **Remove a password**) before the other tools can open them.
 
 ## Roadmap
 
 - [x] OCR for scanned PDFs (offline, with Tesseract)
-- [ ] Add or remove PDF passwords, and e-sign
-- [ ] Background removal for passport photos
+- [x] Add or remove PDF passwords, and e-sign
+- [x] Background removal for passport photos
 - [ ] macOS and Linux builds
 
 Ideas and pull requests are welcome. Please [open an issue](https://github.com/JunK4i/docsafe/issues).
@@ -200,7 +206,15 @@ npm run test:e2e
 [sharp](https://sharp.pixelplumbing.com/) (images and PDF image compression) ·
 [PDF.js](https://github.com/mozilla/pdf.js) (read and render PDFs) ·
 [mammoth](https://github.com/mwilliamson/mammoth.js) and [docx](https://github.com/dolanmiu/docx) (Word files) ·
-[tesseract.js](https://github.com/naptha/tesseract.js) (offline text recognition)
+[tesseract.js](https://github.com/naptha/tesseract.js) (offline text recognition) ·
+[qpdf](https://github.com/qpdf/qpdf) via [qpdf-wasm](https://github.com/neslinesli93/qpdf-wasm) (PDF passwords) ·
+[ONNX Runtime Web](https://onnxruntime.ai/) and [MODNet](https://github.com/ZHKKKe/MODNet) (passport photo backgrounds)
+
+### Bundled model size
+The passport background tool uses MODNet, a portrait-matting model (Apache-2.0), stored at
+[`src/main/models/modnet.onnx`](src/main/models/). It is the 16-bit version, **13 MB**, and runs with ONNX Runtime's
+WebAssembly engine (another **15 MB**). Together they add about 28 MB to the app. The 8-bit version is half the
+size but left holes in people in testing, so it isn't used.
 
 ## License
 

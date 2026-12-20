@@ -154,3 +154,35 @@ export async function renderInto(container, bytes, { width = 700, isCancelled = 
     await task.destroy();
   }
 }
+
+/**
+ * Keep a PDF open to show single pages on demand (e-sign page preview).
+ * Returns { numPages, render(index, canvas, cssWidth) -> { width, height } in CSS px, destroy() }.
+ */
+export async function openPdfViewer(bytes) {
+  const task = open(bytes);
+  const pdf = await task.promise;
+  let job = null;
+  return {
+    numPages: pdf.numPages,
+    async render(index, canvas, cssWidth) {
+      job?.cancel();
+      const page = await pdf.getPage(index + 1);
+      const unit = page.getViewport({ scale: 1 }); // includes the page's own rotation
+      const dpr = window.devicePixelRatio || 1;
+      const cssScale = cssWidth / unit.width;
+      const viewport = page.getViewport({ scale: cssScale * dpr });
+      canvas.width = Math.ceil(viewport.width);
+      canvas.height = Math.ceil(viewport.height);
+      canvas.style.width = `${Math.round(viewport.width / dpr)}px`;
+      canvas.style.height = `${Math.round(viewport.height / dpr)}px`;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      job = page.render({ canvasContext: ctx, canvas, viewport, intent: OFFSCREEN }); // keeps working while minimised
+      try { await job.promise; } catch (err) { if (err?.name !== 'RenderingCancelledException') throw err; }
+      return { width: viewport.width / dpr, height: viewport.height / dpr };
+    },
+    destroy: () => task.destroy(),
+  };
+}

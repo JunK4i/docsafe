@@ -1,5 +1,6 @@
 import { renderPages, renderSelectedPages } from './pdf-render.js';
-import { mountPassportEditor, PRESETS, SHEETS } from './passport.js';
+import { mountPassportEditor, PRESETS, SHEETS, BACKGROUNDS } from './passport.js';
+import { mountSignEditor } from './sign.js';
 import { createArranger } from './arrange.js';
 import { openPreview } from './preview.js';
 
@@ -37,6 +38,32 @@ const TOOLS = [
       { key: 'grayscale', type: 'checkbox', label: 'Convert pictures to black and white (much smaller)', value: false },
     ],
   },
+  {
+    id: 'sign', icon: '✍', title: 'Sign PDF',
+    desc: 'Add your signature to a PDF. Draw it, type it or use a picture of it, then drag it into place on the pages.',
+    accept: 'pdf', exts: ['pdf'], multiple: false, custom: 'sign', options: [],
+  },
+  {
+    id: 'protectPdf', icon: '🔒', title: 'Add a password',
+    desc: 'Lock PDFs with a password, so they can only be opened by people you give it to. Uses strong AES-256 encryption.',
+    accept: 'pdf', exts: ['pdf'], multiple: true,
+    options: [
+      { key: 'password', type: 'password', label: 'Password to open', placeholder: 'Choose a password', help: 'Docsafe can\'t recover a forgotten password. Keep it somewhere safe.' },
+      { key: 'confirm', type: 'password', label: 'Type it again', placeholder: 'Same password' },
+      { key: 'allowPrint', type: 'checkbox', label: 'Allow printing', value: true },
+      { key: 'allowCopy', type: 'checkbox', label: 'Allow copying text and pictures', value: true },
+      { key: 'allowEdit', type: 'checkbox', label: 'Allow changes and comments', value: true },
+      { key: 'ownerPassword', type: 'password', label: 'Permissions password (optional)', placeholder: 'Different from the one above', help: 'Unlocks the blocked actions above. Most PDF apps respect these limits, but some ignore them.', showIf: (o) => !o.allowPrint || !o.allowCopy || !o.allowEdit },
+    ],
+  },
+  {
+    id: 'unlockPdf', icon: '🔓', title: 'Remove a password',
+    desc: 'Save a copy of a password-protected PDF that opens without a password. You need to know the password.',
+    accept: 'pdf', exts: ['pdf'], multiple: true,
+    options: [
+      { key: 'password', type: 'password', label: 'Current password', placeholder: 'The password the PDF opens with', help: 'Docsafe can\'t open PDFs without the password. It only removes one you already know.' },
+    ],
+  },
   { group: 'Photos' },
   {
     id: 'compressImage', icon: '▣', title: 'Compress photos',
@@ -56,6 +83,7 @@ const TOOLS = [
     accept: 'image', exts: IMAGE_EXT, multiple: false, custom: 'passport',
     options: [
       { key: 'preset', type: 'select', label: 'Country and document', value: 'sg', choices: Object.entries(PRESETS).map(([k, v]) => [k, v.label]) },
+      { key: 'background', type: 'select', label: 'Background', value: 'keep', choices: Object.entries(BACKGROUNDS).map(([k, v]) => [k, v.label]), help: 'Docsafe can find you in the photo and replace the background with a plain colour, on this computer. Check the edges around your hair before you save.' },
       { key: 'sheet', type: 'select', label: 'Print sheet', value: '4x6', choices: Object.entries(SHEETS).map(([k, v]) => [k, v.label]), help: 'A 4 × 6 in print costs very little at photo kiosks.' },
       { key: 'cutLines', type: 'checkbox', label: 'Draw cut lines on the print sheet', value: true },
     ],
@@ -136,7 +164,7 @@ function selectTool(id) {
   // Keep files that the new tool also accepts, so you can e.g. compress then convert.
   state.files = state.files.filter((f) => tool.exts.includes(f.name.split('.').pop().toLowerCase()));
   if (!tool.multiple) state.files = state.files.slice(0, 1);
-  if (state.tool !== tool) { state.arranger = null; editorFor = null; state.editor = null; $('editor').replaceChildren(); }
+  if (state.tool !== tool) { state.arranger = null; editorFor = null; state.editor?.destroy?.(); state.editor = null; $('editor').replaceChildren(); }
   state.tool = tool;
   state.opts = Object.fromEntries(tool.options.map((o) => [o.key, o.value ?? '']));
   $('tool-title').textContent = tool.title;
@@ -195,11 +223,12 @@ function renderFiles() {
 function updateRun() {
   const need = state.tool.minFiles ?? 1;
   const noPages = state.tool.custom === 'arrange' && !(state.arranger?.pages.length > 0);
-  $('run').disabled = state.busy || state.files.length < need || noPages;
+  const unsigned = state.tool.custom === 'sign' && !state.editor?.ready;
+  $('run').disabled = state.busy || state.files.length < need || noPages || unsigned;
   const previewable = state.tool.custom === 'arrange' || state.tool.id === 'split';
   $('preview').hidden = !previewable;
   $('preview').disabled = $('run').disabled;
-  $('run').textContent = state.tool.custom === 'passport' ? 'Save passport photo' : state.tool.title;
+  $('run').textContent = { passport: 'Save passport photo', sign: 'Save signed PDF' }[state.tool.custom] ?? state.tool.title;
 }
 
 // ---------- Passport editor ----------
@@ -216,16 +245,25 @@ async function mountEditor() {
     return;
   }
   state.arranger = null;
-  const file = state.tool.custom === 'passport' ? state.files[0] : null;
-  if (!file) { box.replaceChildren(); state.editor = null; editorFor = null; return; }
+  const custom = state.tool.custom;
+  const file = custom === 'passport' || custom === 'sign' ? state.files[0] : null;
+  if (!file) { state.editor?.destroy?.(); box.replaceChildren(); state.editor = null; editorFor = null; return; }
   if (editorFor === file.path && state.editor) return;
+  state.editor?.destroy?.();
+  state.editor = null;
   editorFor = file.path;
-  box.replaceChildren(el('div', { class: 'status' }, el('span', { class: 'spinner' }), 'Loading photo…'));
+  box.replaceChildren(el('div', { class: 'status' }, el('span', { class: 'spinner' }), custom === 'sign' ? 'Opening the PDF…' : 'Loading photo…'));
   try {
-    state.editor = await mountPassportEditor(box, file.path, () => PRESETS[state.opts.preset] ?? PRESETS.sg);
+    const editor = custom === 'sign'
+      ? await mountSignEditor(box, file.path)
+      : await mountPassportEditor(box, file.path, () => PRESETS[state.opts.preset] ?? PRESETS.sg, () => state.opts.background);
+    if (editorFor !== file.path) { editor.destroy?.(); return; } // the file changed while loading
+    state.editor = editor;
+    editor.onChange?.(updateRun);
+    updateRun();
   } catch (err) {
     box.replaceChildren();
-    setStatus(`Could not open this photo: ${err.message}`, true);
+    setStatus(`Could not open this ${custom === 'sign' ? 'PDF' : 'photo'}: ${err.message}`, true);
   }
 }
 
@@ -347,6 +385,9 @@ async function run() {
       if (!state.editor) throw new Error('The photo is still loading');
       const images = await state.editor.export(opts.sheet, opts.cutLines, opts.preset);
       results = await window.api.saveImages({ outDir, base: baseName(paths[0]), images: images.map((i) => ({ ...i, ext: '.jpg' })) });
+    } else if (tool.id === 'sign') {
+      if (!state.editor) throw new Error('The PDF is still loading');
+      results = await window.api.run('sign', { file: paths[0], outDir, ...state.editor.result() });
     } else if (tool.id === 'pdfToWord') {
       results = await runPdfToWord(state.files, outDir);
     } else if (tool.id === 'pdfToImages') {
@@ -357,6 +398,12 @@ async function run() {
       if (tool.id === 'compressImage') { args.maxDim = Number(opts.maxDim); args.quality = Number(opts.quality); }
       if (tool.id === 'split') args.every = Number(opts.every);
       if (tool.id === 'compressPdf' || tool.id === 'compressImage') args.targetMB = Number(opts.targetMB) || 0;
+      if (tool.id === 'protectPdf') {
+        if (!opts.password) throw new Error('Enter a password');
+        if (opts.password !== opts.confirm) throw new Error('The two passwords are different. Type them again.');
+        delete args.confirm;
+        if (opts.allowPrint && opts.allowCopy && opts.allowEdit) delete args.ownerPassword;
+      }
       results = await window.api.run(tool.id, args);
     }
     showResults(results);

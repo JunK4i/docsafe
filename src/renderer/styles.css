@@ -126,3 +126,34 @@ input[type=range] { accent-color: var(--accent); }
 .pp-note { background: color-mix(in srgb, #f59e0b 14%, transparent); border-radius: 8px; padding: 8px 12px; margin: 8px 0; }
 .pp-source { color: var(--muted); font-size: 12px; margin: 6px 0 0; }
 .saving.warn { color: #b45309; }
+.pp-bg-status { font-size: 13px; color: var(--muted); }
+.pp-bg-status.err { color: var(--err); }
+
+/* E-sign */
+.sign { margin-top: 16px; display: flex; flex-direction: column; gap: 16px; }
+.sign h3 { font-size: 14px; margin: 0 0 10px; }
+.sign .help { color: var(--muted); font-size: 12px; }
+.sig-notice { background: color-mix(in srgb, #f59e0b 14%, transparent); border-radius: 10px; padding: 10px 14px; font-size: 13px; line-height: 1.45; }
+.sig-maker, .sig-placer { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; }
+.sig-tabs { display: flex; gap: 4px; margin-bottom: 12px; }
+.sig-tab { border: 1px solid var(--line); background: var(--panel); color: var(--text); padding: 6px 16px; border-radius: 8px; }
+.sig-tab.active { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); font-weight: 600; }
+.sig-pane { display: flex; flex-direction: column; gap: 10px; }
+.sig-pane[hidden] { display: none; }
+.sig-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.sig-row input[type=text] { flex: 1; min-width: 200px; }
+.sig-row.check { gap: 6px; }
+.sig-pad-wrap { position: relative; width: max-content; }
+.sig-pad { display: block; background: #fff; border: 1px solid var(--line); border-radius: 8px; cursor: crosshair; touch-action: none; }
+.sig-line { position: absolute; left: 24px; right: 24px; bottom: 36px; border-bottom: 1px dashed #c3c8d0; pointer-events: none; }
+.sig-sample { margin-top: 12px; min-height: 60px; display: flex; align-items: center; padding: 8px 12px; border-radius: 8px; background: repeating-conic-gradient(#f2f4f7 0 25%, #fff 0 50%) 0 0 / 16px 16px; }
+.sig-sample img { max-height: 80px; max-width: 100%; }
+.sig-page-label { min-width: 110px; text-align: center; font-size: 13px; }
+.sig-stage { position: relative; width: max-content; margin: 12px 0 8px; box-shadow: 0 0 0 1px var(--line), 0 6px 20px rgba(0,0,0,.12); }
+.sig-page-canvas { display: block; }
+.sig-box { position: absolute; outline: 2px dashed var(--accent); outline-offset: 2px; cursor: move; touch-action: none; background: rgba(47,111,237,.06); }
+.sig-box:focus-visible { outline-style: solid; }
+.sig-box img { width: 100%; height: 100%; display: block; pointer-events: none; user-select: none; }
+.sig-handle { position: absolute; right: -8px; bottom: -8px; width: 14px; height: 14px; background: var(--accent); border: 2px solid #fff; border-radius: 3px; cursor: nwse-resize; }
+.sig-del { position: absolute; right: -10px; top: -12px; width: 20px; height: 20px; border-radius: 50%; border: 0; background: var(--err); color: #fff; font-size: 11px; line-height: 20px; padding: 0; }
+.primary.small { padding: 5px 12px; font-size: 12px; }

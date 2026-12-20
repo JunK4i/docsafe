@@ -65,14 +65,16 @@ async function evaluate(expr) {
   return r.result.result.value;
 }
 async function shot(name) {
-  const r = await send('Page.captureScreenshot', { format: 'png' });
-  await fs.writeFile(path.join(work, `${name}.png`), Buffer.from(r.result.data, 'base64'));
+  // Screenshots never arrive while the window is minimised and has not painted yet: skip them then.
+  const r = await Promise.race([send('Page.captureScreenshot', { format: 'png' }), new Promise((res) => setTimeout(res, 5000))]);
+  if (r?.result?.data) await fs.writeFile(path.join(work, `${name}.png`), Buffer.from(r.result.data, 'base64'));
 }
 const J = JSON.stringify;
 const out = path.join(work, 'out');
 const report = [];
 async function check(name, fn) {
   try { const v = await fn(); report.push(`PASS ${name}: ${J(v)}`); } catch (e) { report.push(`FAIL ${name}: ${e.message}`); }
+  if (process.env.E2E_VERBOSE) console.error(report[report.length - 1].slice(0, 200));
 }
 
 await check('merge', () => evaluate(`api.run('merge', { files: ${J([a, photo, b])}, outDir: ${J(out)} })`));
@@ -153,6 +155,90 @@ await check('passport photo + 4x6 sheet', async () => {
   if (usSize > 240 * 1024) throw new Error(`US file too big: ${usSize}`);
   metas.push(`${us} ${Math.round(usSize / 1024)}KB`);
   return metas;
+});
+// Pointer events sent inside the page: CDP mouse input stalls while the window is minimised.
+const mouse = (type, x, y) => evaluate(`(() => {
+  const t = { mousePressed: 'pointerdown', mouseMoved: 'pointermove', mouseReleased: 'pointerup' }[${J(type)}];
+  const target = window.__e2eTarget ?? document.elementFromPoint(${x}, ${y});
+  if (t === 'pointerdown') window.__e2eTarget = target;
+  if (t === 'pointerup') window.__e2eTarget = null;
+  target.dispatchEvent(new PointerEvent(t, { bubbles: true, clientX: ${x}, clientY: ${y}, pointerId: 7, pointerType: 'mouse', pressure: t === 'pointerup' ? 0 : 0.5, buttons: t === 'pointerup' ? 0 : 1 }));
+})()`);
+const waitFor = async (expr, ms = 10000) => { for (let t = 0; t < ms && !(await evaluate(expr)); t += 100) await sleep(100); return evaluate(expr); };
+const centre = (sel) => evaluate(`(() => { const e = document.querySelector(${J(sel)}); e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, r.x, r.y, r.width, r.height]; })()`);
+await check('add and remove a password', async () => {
+  const [locked] = await evaluate(`api.run('protectPdf', { files: ${J([a])}, outDir: ${J(out)}, password: 'e2e secret', allowPrint: false, allowCopy: true, allowEdit: true })`);
+  const wrong = await evaluate(`api.run('unlockPdf', { files: ${J([locked])}, outDir: ${J(out)}, password: 'nope' }).then(() => 'unlocked?!', (e) => e.message)`);
+  if (!/not right/.test(wrong)) throw new Error(`wrong password was not refused: ${wrong}`);
+  const [open] = await evaluate(`api.run('unlockPdf', { files: ${J([locked])}, outDir: ${J(out)}, password: 'e2e secret' })`);
+  const pages = (await PDFDocument.load(await fs.readFile(open))).getPageCount();
+  // The same through the form, with the confirm field.
+  await evaluate(`(async () => { __lfh.selectTool('protectPdf'); await __lfh.addPaths(${J([b])}); })()`);
+  for (const [id, v] of [['opt-password', 'abc'], ['opt-confirm', 'abd']]) await evaluate(`(() => { const i = document.getElementById(${J(id)}); i.value = ${J(v)}; i.dispatchEvent(new Event('input')); })()`);
+  await evaluate(`document.getElementById('run').click()`);
+  await sleep(500);
+  const mismatch = await evaluate(`document.getElementById('status').textContent`);
+  await evaluate(`(() => { const i = document.getElementById('opt-confirm'); i.value = 'abc'; i.dispatchEvent(new Event('input')); document.getElementById('run').click(); })()`);
+  await waitFor(`!document.getElementById('results').hidden`);
+  await shot('screen-protect');
+  const saved = await evaluate(`[...document.querySelectorAll('#results .name')].map((n) => n.textContent)`);
+  return { locked: path.basename(locked), pagesAfterUnlock: pages, mismatch, saved };
+});
+await check('sign PDF: draw, type, place, save', async () => {
+  await evaluate(`(async () => { __lfh.selectTool('sign'); await __lfh.addPaths(${J([b])}); })()`);
+  for (let i = 0; i < 50 && !(await evaluate('Boolean(document.querySelector(".sig-pad"))')); i++) await sleep(100);
+  await sleep(500);
+  // Draw a squiggle with real mouse input.
+  const [, , px, py, pw, ph] = await centre('.sig-pad');
+  await mouse('mousePressed', px + 40, py + ph * 0.6);
+  for (let i = 1; i <= 30; i++) await mouse('mouseMoved', px + 40 + i * ((pw - 80) / 30), py + ph * (0.6 - 0.25 * Math.sin(i / 3)));
+  await mouse('mouseReleased', px + pw - 40, py + ph * 0.6);
+  const drawnOk = await waitFor('Boolean(document.querySelector(".sig-sample img"))', 3000);
+  // Switch to typing.
+  await evaluate(`(() => { document.querySelector('.sig-tab[data-mode=type]').click(); const i = document.querySelector('.sig-pane input[type=text]'); i.value = 'Alex Tan'; i.dispatchEvent(new Event('input')); })()`);
+  for (let i = 0; i < 30 && !(await evaluate('Boolean(document.querySelector(".sig-sample img"))')); i++) await sleep(100);
+  await evaluate(`[...document.querySelectorAll('.sig-placer button')].find((b) => b.textContent.startsWith('Place signature')).click()`);
+  await sleep(300);
+  // Drag the box to the top-left area of the page.
+  await evaluate(`document.querySelector('.sig-stage').scrollIntoView({ block: 'start' })`);
+  await sleep(300);
+  const [bx, by] = await evaluate(`(() => { const r = document.querySelector('.sig-box').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
+  const [sx, sy] = await evaluate(`(() => { const r = document.querySelector('.sig-stage').getBoundingClientRect(); return [r.x, r.y]; })()`);
+  await mouse('mousePressed', bx, by);
+  await mouse('mouseMoved', bx - 100, by - 200);
+  await mouse('mouseMoved', sx + 120, sy + 100);
+  await mouse('mouseReleased', sx + 120, sy + 100);
+  await sleep(300);
+  const moved = await evaluate(`(() => { const s = document.querySelector('.sig-stage').getBoundingClientRect(); const b = document.querySelector('.sig-box').getBoundingClientRect(); return [(b.x - s.x) / s.width, (b.y - s.y) / s.height].map((v) => +v.toFixed(2)); })()`);
+  await evaluate(`document.querySelector('.sig-placer button[title="Next page"]').click()`);
+  await sleep(600);
+  await evaluate(`[...document.querySelectorAll('.sig-placer button')].find((b) => b.textContent.startsWith('Place signature')).click()`);
+  await sleep(300);
+  await shot('screen-sign');
+  const runEnabled = await evaluate(`!document.getElementById('run').disabled`);
+  await evaluate(`document.getElementById('run').click()`);
+  await waitFor(`!document.getElementById('results').hidden`);
+  const saved = await evaluate(`[...document.querySelectorAll('#results .name')].map((n) => n.textContent)`);
+  if (!saved.some((n) => n.includes('-signed'))) throw new Error(`not saved: ${J(saved)} ${await evaluate(`document.getElementById('status').textContent`)}`);
+  return { drawnOk, runEnabled, movedTo: moved, saved };
+});
+await check('passport photo: replace background with white', async () => {
+  await evaluate(`(async () => { __lfh.selectTool('passport'); await __lfh.addPaths(${J([face])}); })()`);
+  for (let i = 0; i < 40 && !(await evaluate('Boolean(document.querySelector(".passport-canvas"))')); i++) await sleep(100);
+  await evaluate(`(() => { const s = document.getElementById('opt-background'); s.value = 'white'; s.dispatchEvent(new Event('change')); })()`);
+  for (let i = 0; i < 100 && !(await evaluate('document.querySelector(".pp-bg-status").hidden')); i++) await sleep(100);
+  const bgError = await evaluate('document.querySelector(".pp-bg-status").textContent');
+  await shot('screen-passport-white');
+  const before = new Set(await fs.readdir(work));
+  await evaluate(`document.getElementById('run').click()`);
+  await sleep(3000);
+  const made = (await fs.readdir(work)).filter((f) => !before.has(f) && f.includes('online'));
+  if (!made.length) throw new Error(`nothing saved ${bgError}`);
+  const { data, info } = await sharp(path.join(work, made[0])).raw().toBuffer({ resolveWithObject: true });
+  const corner = [...data.subarray(0, 3)];
+  const mid = (Math.floor(info.height * 0.45) * info.width + Math.floor(info.width / 2)) * info.channels;
+  if (corner.some((v) => v < 245)) throw new Error(`corner not white: ${corner}`);
+  return { file: made[0], corner, centre: [...data.subarray(mid, mid + 3)], bgError };
 });
 console.log(report.join('\n'));
 ws.close();

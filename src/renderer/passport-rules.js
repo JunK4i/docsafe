@@ -6,14 +6,17 @@
 // crown      gap above the head in mm, used to place the guides
 // digital    online upload file Docsafe creates: exact pixels and file-size limits (bytes)
 // onlineNote shown when the online process differs (e.g. no cropping wanted)
+// bg         plain background colour used when Docsafe replaces the background
 
 const KB = 1024;
 const MB = 1024 * 1024;
+const WHITE = '#ffffff';
+const LIGHT_GREY = '#e6e6e6'; // for countries asking for a light, not necessarily white, background
 
 export const COUNTRIES = {
   sg: {
     label: 'Singapore passport / IC (ICA)',
-    w: 35, h: 45, head: [32, 36], crown: 3,
+    w: 35, h: 45, head: [32, 36], crown: 3, bg: WHITE,
     digital: { w: 400, h: 514, maxBytes: 8 * MB, formats: 'JPG, JPEG, HEIC, HEIF or PNG' },
     rules: [
       'Online (ICA e-Services): exactly 400 × 514 pixels, JPG/JPEG/HEIC/HEIF/PNG, up to 8 MB.',
@@ -31,7 +34,7 @@ export const COUNTRIES = {
   },
   my: {
     label: 'Malaysia passport (Imigresen)',
-    w: 35, h: 50, head: [32, 37], crown: 5,
+    w: 35, h: 50, head: [32, 37], crown: 5, bg: WHITE,
     digital: { w: 700, h: 1000, minBytes: 100 * KB, maxBytes: 1 * MB, formats: 'JPG' },
     rules: [
       'Printed: 35 × 50 mm.',
@@ -45,7 +48,7 @@ export const COUNTRIES = {
   },
   uk: {
     label: 'United Kingdom passport (HM Passport Office)',
-    w: 35, h: 45, head: [29, 34], crown: 4,
+    w: 35, h: 45, head: [29, 34], crown: 4, bg: LIGHT_GREY,
     digital: null,
     onlineNote: 'For online applications, GOV.UK asks for an uncropped photo at least 600 × 750 pixels and 50 KB to 10 MB, and crops it for you. Upload your original photo instead of a cropped one. Use this tool for printed photos.',
     rules: [
@@ -61,7 +64,7 @@ export const COUNTRIES = {
   },
   us: {
     label: 'United States passport / visa (2 × 2 in)',
-    w: 50.8, h: 50.8, head: [25.4, 35], crown: 6,
+    w: 50.8, h: 50.8, head: [25.4, 35], crown: 6, bg: WHITE,
     digital: { w: 1200, h: 1200, maxBytes: 240 * KB, formats: 'JPEG' },
     rules: [
       'Printed: 2 × 2 inches (51 × 51 mm). Head 1 to 1⅜ inches (25 to 35 mm) from chin to top of head.',
@@ -76,7 +79,7 @@ export const COUNTRIES = {
   },
   in: {
     label: 'India passport (35 × 45 mm, ICAO)',
-    w: 35, h: 45, head: [36, 38], crown: 2,
+    w: 35, h: 45, head: [36, 38], crown: 2, bg: WHITE,
     digital: { w: 630, h: 810, formats: 'JPEG' },
     rules: [
       'Digital: 630 × 810 pixels. Printed: 35 × 45 mm.',
@@ -90,7 +93,7 @@ export const COUNTRIES = {
   },
   au: {
     label: 'Australia passport',
-    w: 35, h: 45, head: [32, 36], crown: 4,
+    w: 35, h: 45, head: [32, 36], crown: 4, bg: WHITE,
     digital: null,
     onlineNote: 'The Australian Passport Office asks for printed photos and advises against online photo services and apps. Docsafe works offline, but submit printed photos as instructed.',
     rules: [
@@ -105,7 +108,7 @@ export const COUNTRIES = {
   },
   ca: {
     label: 'Canada passport (printed 50 × 70 mm)',
-    w: 50, h: 70, head: [31, 36], crown: 12,
+    w: 50, h: 70, head: [31, 36], crown: 12, bg: WHITE,
     digital: null,
     onlineNote: 'Online renewals need a digital photo taken by a commercial photographer, saved straight from the camera: 3:2 portrait, at least 1200 × 1800 pixels, 200 KB to 5 MB. Docsafe can\'t produce that, so use it for printed photos only.',
     rules: [
@@ -120,7 +123,7 @@ export const COUNTRIES = {
   },
   hk: {
     label: 'Hong Kong SAR passport (ImmD)',
-    w: 40, h: 50, head: [32, 36], crown: 4,
+    w: 40, h: 50, head: [32, 36], crown: 4, bg: WHITE,
     digital: { w: 1280, h: 1600, maxBytes: 5 * MB, formats: 'JPEG' },
     rules: [
       'Printed: 40 × 50 mm. Head 32 to 36 mm from chin to crown, with enough headroom.',
@@ -134,7 +137,7 @@ export const COUNTRIES = {
   },
   cn: {
     label: 'China visa (33 × 48 mm)',
-    w: 33, h: 48, head: [28, 33], crown: 4,
+    w: 33, h: 48, head: [28, 33], crown: 4, bg: WHITE,
     digital: null,
     rules: [
       'Printed: 33 × 48 mm. Head 15 to 22 mm wide and 28 to 33 mm from chin to crown.',
@@ -148,7 +151,7 @@ export const COUNTRIES = {
   },
   eu: {
     label: 'Schengen visa / EU (35 × 45 mm)',
-    w: 35, h: 45, head: [32, 36], crown: 3,
+    w: 35, h: 45, head: [32, 36], crown: 3, bg: LIGHT_GREY,
     digital: null,
     rules: [
       'Printed: 35 × 45 mm, full-face view, showing your current appearance.',

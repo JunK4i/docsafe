@@ -7,6 +7,8 @@ import { mergePdfs, mergePages, buildMergePages, buildSplit, splitPdf, compressP
 import { compressImages } from './tools/image.mjs';
 import { wordToPdf, findLibreOffice } from './tools/convert.mjs';
 import { pdfToWord, startPdfToWord, addPageImage, finishPdfToWord, cancelPdfToWord } from './tools/pdf-to-word.mjs';
+import { protectPdf, unlockPdf } from './tools/protect.mjs';
+import { signPdf } from './tools/sign.mjs';
 import { stem, writeUnique } from './tools/util.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -140,6 +142,9 @@ const TOOLS = {
   imagesToPdf: (a) => imagesToPdf(a),
   wordToPdf: (a) => wordToPdf({ ...a, htmlToPdf }),
   pdfToWord: (a) => pdfToWord(a),
+  protectPdf: (a) => protectPdf(a),
+  unlockPdf: (a) => unlockPdf(a),
+  sign: (a) => signPdf(a),
 };
 handle('run-tool', async (name, args) => {
   const tool = TOOLS[name];
@@ -199,15 +204,18 @@ handle('save-images', async ({ outDir, base, images }) => {
   }
   return saved;
 });
-// Decode any supported photo (including HEIC) to an upright JPEG the UI can draw.
-handle('image-preview', async (p) => {
-  const buf = await sharp(await fs.readFile(p), { failOn: 'none' })
+// Decode any supported photo (including HEIC) to an upright JPEG the UI can draw
+// (or a PNG, which keeps transparency, e.g. for signature pictures).
+handle('image-preview', async (p, { png = false, max = 4000 } = {}) => {
+  const img = sharp(await fs.readFile(p), { failOn: 'none' })
     .rotate()
-    .resize({ width: 4000, height: 4000, fit: 'inside', withoutEnlargement: true })
-    .jpeg({ quality: 95 })
-    .toBuffer();
+    .resize({ width: max, height: max, fit: 'inside', withoutEnlargement: true });
+  const buf = await (png ? img.png() : img.jpeg({ quality: 95 })).toBuffer();
   return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
 });
+// Passport photos: find the person so the background can be replaced (bundled model, offline).
+// Loaded on first use: the model runtime is large and only the passport tool needs it.
+handle('segment-person', async (bytes) => (await import('./tools/segment.mjs')).segmentPerson(new Uint8Array(bytes)));
 // ---------- App lifecycle ----------
 app.whenReady().then(() => {
   blockNetwork(session.defaultSession);

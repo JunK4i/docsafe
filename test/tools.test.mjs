@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
-import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import { PDFDocument, StandardFonts, rgb, degrees as degreesOf } from 'pdf-lib';
 import JSZip from 'jszip';
 import { Document, Packer, Paragraph, HeadingLevel, TextRun } from 'docx';
 import mammoth from 'mammoth';
@@ -13,6 +13,9 @@ import { compressImages } from '../src/main/tools/image.mjs';
 import { wordToPdf } from '../src/main/tools/convert.mjs';
 import { pdfToWord, pdfToDocxBytes, startPdfToWord, textItemsToParagraphs, wordFontName } from '../src/main/tools/pdf-to-word.mjs';
 import { parseRanges } from '../src/main/tools/util.mjs';
+import { protectPdf, unlockPdf, protectPdfBytes, unlockPdfBytes, isEncrypted } from '../src/main/tools/protect.mjs';
+import { signPdf, signPdfBytes } from '../src/main/tools/sign.mjs';
+import { segmentPerson } from '../src/main/tools/segment.mjs';
 
 let dir;
 const pageCount = async (f) => (await PDFDocument.load(await fs.readFile(f))).getPageCount();
@@ -281,4 +284,105 @@ test('PDF to Word reads scanned pages with OCR', async () => {
   const html = await docxHtml(out);
   assert.match(html, /<h1>Tenancy Notice<\/h1>/);
   assert.match(html, /<p>Please return all keys to the agent\.<\/p>/);
+});
+
+test('add a password, then remove it', async () => {
+  const f = await textPdf('secret.pdf', 2);
+  const [locked] = await protectPdf({ files: [f], outDir: dir, password: 'p@ss -word' });
+  const bytes = await fs.readFile(locked);
+  assert.ok(await isEncrypted(bytes));
+  await assert.rejects(PDFDocument.load(bytes), /encrypted/i);
+  await assert.rejects(unlockPdf({ files: [locked], outDir: dir, password: 'wrong' }), /not right/);
+  await assert.rejects(unlockPdf({ files: [locked], outDir: dir, password: '' }), /needs a password/);
+  await assert.rejects(protectPdfBytes(bytes, { password: 'again' }), /already has a password/);
+  const [open] = await unlockPdf({ files: [locked], outDir: dir, password: 'p@ss -word' });
+  assert.equal(await pageCount(open), 2);
+  assert.ok(!(await isEncrypted(await fs.readFile(open))));
+  await assert.rejects(unlockPdfBytes(await fs.readFile(f), { password: 'x' }), /no password/);
+  await assert.rejects(protectPdfBytes(await fs.readFile(f), { password: '' }), /Enter a password/);
+  assert.equal(process.exitCode, undefined, 'qpdf must not change the exit code');
+});
+
+test('password with restrictions; the permissions password also unlocks it', async () => {
+  const src = await fs.readFile(await textPdf('restrict.pdf', 1));
+  const locked = await protectPdfBytes(src, { password: 'open', ownerPassword: 'boss', allowPrint: false, allowCopy: false, allowEdit: true });
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const task = pdfjs.getDocument({ data: new Uint8Array(locked), password: 'open', isEvalSupported: false, verbosity: 0 });
+  const perms = await (await task.promise).getPermissions();
+  await task.destroy();
+  const allowed = new Set(perms);
+  assert.ok(!allowed.has(pdfjs.PermissionFlag.PRINT) && !allowed.has(pdfjs.PermissionFlag.COPY), `permissions ${[...allowed]}`);
+  assert.ok(allowed.has(pdfjs.PermissionFlag.MODIFY_CONTENTS));
+  const open = await unlockPdfBytes(locked, { password: 'boss' });
+  assert.equal((await PDFDocument.load(open)).getPageCount(), 1);
+});
+
+/** Render page 1 with pdf.js and return the bounding box of dark pixels as fractions of the page. */
+async function inkBox(bytes) {
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const task = pdfjs.getDocument({ data: new Uint8Array(bytes), isEvalSupported: false, verbosity: 0 });
+  const pdf = await task.promise;
+  try {
+    const page = await pdf.getPage(1);
+    const viewport = page.getViewport({ scale: 0.5 });
+    const { canvas, context } = pdf.canvasFactory.create(Math.ceil(viewport.width), Math.ceil(viewport.height));
+    context.fillStyle = '#fff';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    await page.render({ canvasContext: context, canvas, viewport }).promise;
+    const { data, info } = await sharp(canvas.toBuffer('image/png')).greyscale().raw().toBuffer({ resolveWithObject: true });
+    let x0 = Infinity; let y0 = Infinity; let x1 = -1; let y1 = -1;
+    for (let y = 0; y < info.height; y++) for (let x = 0; x < info.width; x++) {
+      if (data[y * info.width + x] < 100) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+    }
+    return { x: x0 / info.width, y: y0 / info.height, w: (x1 - x0 + 1) / info.width, h: (y1 - y0 + 1) / info.height, aspect: (x1 - x0 + 1) / (y1 - y0 + 1) };
+  } finally {
+    await task.destroy();
+  }
+}
+
+test('sign PDF places the signature where it was put on screen, on rotated pages too', async () => {
+  // A solid 4:1 "signature" so its position and shape are easy to find.
+  const image = await sharp({ create: { width: 400, height: 100, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 1 } } }).png().toBuffer();
+  for (const rotation of [0, 90, 180, 270]) {
+    const doc = await PDFDocument.create();
+    const page = doc.addPage([600, 800]);
+    page.setRotation(degreesOf(rotation));
+    const bytes = await doc.save();
+    const signed = await signPdfBytes(bytes, { image, placements: [{ page: 0, x: 0.1, y: 0.2, w: 0.4 }] });
+    const box = await inkBox(signed);
+    const near = (a, b, what) => assert.ok(Math.abs(a - b) < 0.02, `rotation ${rotation}: ${what} ${a.toFixed(3)} vs ${b}`);
+    near(box.x, 0.1, 'left');
+    near(box.y, 0.2, 'top');
+    near(box.w, 0.4, 'width');
+    assert.ok(Math.abs(box.aspect - 4) < 0.15, `rotation ${rotation}: shape ${box.aspect}`);
+  }
+  const f = await textPdf('tosign.pdf', 3);
+  const [out] = await signPdf({ file: f, outDir: dir, image, placements: [{ page: 0, x: 0.5, y: 0.8, w: 0.3 }, { page: 2, x: 0.5, y: 0.8, w: 0.3 }] });
+  assert.match(out, /tosign-signed\.pdf$/);
+  assert.equal(await pageCount(out), 3);
+  await assert.rejects(signPdf({ file: f, outDir: dir, image, placements: [{ page: 5, x: 0, y: 0, w: 0.2 }] }), /no page 6/);
+  await assert.rejects(signPdf({ file: f, outDir: dir, image, placements: [] }), /at least one page/);
+});
+
+test('passport background: the bundled model separates a person from the background', async () => {
+  // A simple synthetic portrait: skin-toned head and dark shoulders on a green backdrop.
+  const W = 400; const H = 500;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">
+    <rect width="100%" height="100%" fill="#3d8a3d"/>
+    <ellipse cx="200" cy="420" rx="170" ry="140" fill="#1f2a44"/>
+    <rect x="170" y="250" width="60" height="70" fill="#d9a77f"/>
+    <ellipse cx="200" cy="190" rx="85" ry="110" fill="#e0b08a"/>
+    <ellipse cx="200" cy="110" rx="90" ry="50" fill="#2b1d14"/>
+    <circle cx="170" cy="190" r="8" fill="#222"/><circle cx="230" cy="190" r="8" fill="#222"/>
+    <rect x="175" y="245" width="50" height="8" rx="4" fill="#a0524a"/>
+  </svg>`;
+  const jpeg = await sharp(Buffer.from(svg)).jpeg().toBuffer();
+  const { width, height, alpha } = await segmentPerson(jpeg);
+  assert.equal(width, W);
+  assert.equal(height, H);
+  const a = await sharp(Buffer.from(alpha)).extractChannel(0).raw().toBuffer();
+  assert.equal(a.length, W * H);
+  const at = (x, y) => a[y * W + x];
+  assert.ok(at(200, 200) > 128, `face should be kept (${at(200, 200)})`);
+  assert.ok(at(15, 15) < 128 && at(385, 15) < 128, `corners should be background (${at(15, 15)}, ${at(385, 15)})`);
 });
