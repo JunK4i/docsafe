@@ -42,7 +42,7 @@ behind a company firewall, or with the Wi-Fi switched off.
 | --- | --- |
 | **Combine PDFs** | Join PDFs in any order. Mix in photos or phone scans and they become pages too. |
 | **Split PDF** | Every page as its own file, every N pages, by ranges like `1-3, 5, 8-`, or pull out just the pages you need. |
-| **Compress PDF** | Shrinks the photos inside your PDF while keeping text sharp and searchable. Typical photo-heavy PDFs get 70–85% smaller. A *Maximum* mode handles scanned documents too. |
+| **Compress PDF** | Shrinks the photos inside your PDF while keeping text sharp and searchable. Photo-heavy PDFs often shrink by more than half. A *Maximum* mode handles scanned documents too. |
 
 ### 🖼️ Photo tools
 | | |
