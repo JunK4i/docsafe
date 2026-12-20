@@ -16,6 +16,8 @@
   ·
   <a href="#privacy-you-can-verify">Privacy</a>
   ·
+  <a href="#virus-scans">VirusTotal scans</a>
+  ·
   <a href="CODE_SIGNING.md">Code signing policy</a>
 </p>
 
@@ -42,7 +44,7 @@ behind a company firewall, or with the Wi-Fi switched off.
 ### 📄 PDF tools
 | | |
 | --- | --- |
-| **Combine PDFs** | Join PDFs, then drag individual pages into any order, rotate or remove them. Mix in photos or phone scans and they become pages too. Preview the final PDF before saving. |
+| **Combine PDFs** | Join PDFs, then see every page as a thumbnail: drag pages into any order, rotate or remove them. Mix in photos or phone scans and they become pages too. Preview the final PDF before saving. |
 | **Split PDF** | Every page as its own file, every N pages, by ranges like `1-3, 5, 8-`, or pull out just the pages you need. Preview every resulting file before saving. |
 | **Compress PDF** | Shrinks the pictures inside your PDF (JPEG, PNG, CMYK and more) and removes leftover data, while keeping text sharp and searchable. Five levels from Light to Extreme, plus *Scan style* for scanned documents. Need it under an upload limit? Enter a size like 2 MB and Docsafe tries stronger settings until it fits. Optional black-and-white mode. |
 
@@ -52,7 +54,7 @@ behind a company firewall, or with the Wi-Fi switched off.
 | **Compress photos** | Make photos small enough for email and upload forms. Resize, set quality, convert to JPG, WebP or PNG, or just enter a target size and let Docsafe pick the best quality that fits. Works with iPhone HEIC photos. |
 | **Removes hidden data** | GPS location and camera details are stripped by default, so a photo doesn't reveal where you live. |
 | **Passport photo** | Crop a photo to your country's official size with on-screen head and chin guides, and see that country's requirements as you go. Saves the exact online upload file, a 300 dpi print photo, plus a 4×6 in (or A4) print sheet with cut lines. Print it at any photo kiosk for a fraction of a studio's price. |
-| **Photos to PDF** | Turn receipts, IDs or whiteboard shots into one tidy PDF. |
+| **Photos to PDF** | Turn receipts, IDs or whiteboard shots into one tidy PDF, one photo per page. Fit them on A4 pages with margins, or keep each page the size of its photo. Works with iPhone HEIC photos. |
 
 Countries included, each with its official requirements, tips and a link to the government source:
 **Singapore** (ICA online file at exactly 400×514 px), **Malaysia**, **United Kingdom**, **United States** (2×2 in, 1200×1200 px under 240 KB),
@@ -101,8 +103,20 @@ To remove the portable version, delete the file. Windows also keeps a small Docs
 
 > **About the SmartScreen warning:** current builds aren't code-signed yet, so Windows warns about them.
 > Docsafe has applied to [SignPath Foundation](https://signpath.org/) for free code signing, and releases will be
-> signed automatically once that's approved. Every release is built from this repository by GitHub Actions and
-> scanned by VirusTotal, with the report linked in the release notes.
+> signed automatically once that's approved. Meanwhile, every release is built from this repository by GitHub
+> Actions and [scanned by VirusTotal](#virus-scans).
+
+### Virus scans
+Every download is checked by [VirusTotal](https://www.virustotal.com/), which runs it past about 70 antivirus
+engines. The release workflow uploads the files automatically and adds a results table, with links, to the
+[release notes](https://github.com/JunK4i/docsafe/releases/latest).
+
+Reports for v0.1.1, where no engine flagged either file:
+[Setup](https://www.virustotal.com/gui/file/dbad9f7ce9adef0f55393fec0845ba4e96108d8139b49edc81c442b57894c93d) ·
+[Portable](https://www.virustotal.com/gui/file/1cf5d1fbebcf1088178de49d6f44238bf652f4216945204edb8989aa90612490)
+
+You can also check a file yourself: drag the downloaded `.exe` onto [virustotal.com](https://www.virustotal.com/)
+and compare its SHA-256 with the one in the release notes.
 
 ### Optional: install LibreOffice for best Word → PDF
 Docsafe converts `.docx` on its own. For exact layouts, or for `.doc`, PowerPoint and Excel files, install
@@ -118,6 +132,7 @@ Not having a server is the whole point, so Docsafe enforces it in code:
 - A strict **Content Security Policy** stops the interface from loading anything that isn't shipped with the app.
 - Chromium's **background services are switched off**: component updates, spell-check downloads and reliability pings.
 - **No telemetry, no analytics, no crash reports, no auto-updater.**
+- Every download is **built in the open** by GitHub Actions from this repository and **[scanned by VirusTotal](#virus-scans)**.
 - The interface runs **sandboxed** with no direct access to your files or system. It can only call a handful of functions in [`src/preload/preload.cjs`](src/preload/preload.cjs).
 
 Want proof? Unplug your network and use it. Everything still works.
@@ -138,7 +153,6 @@ signing, and the privacy policy.
 ## Roadmap
 
 - [ ] OCR for scanned PDFs (offline, with Tesseract)
-- [ ] Rotate, reorder and delete pages with thumbnails
 - [ ] Add or remove PDF passwords, and e-sign
 - [ ] Background removal for passport photos
 - [ ] macOS and Linux builds
