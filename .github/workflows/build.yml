@@ -30,7 +30,7 @@ jobs:
           SIGN: ${{ github.event_name == 'release' && secrets.SIGNPATH_API_TOKEN != '' }}
         run: echo "sign=$SIGN" >> "$GITHUB_OUTPUT"
 
-  # ---------- Unsigned build: the three downloads are built in parallel ----------
+  # ---------- Unsigned build: the two downloads are built in parallel ----------
   package:
     needs: config
     if: needs.config.outputs.sign != 'true' && !inputs.scan_release
@@ -38,7 +38,7 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        target: [nsis, portable, zip]
+        target: [nsis, portable]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -59,18 +59,14 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Docsafe-windows-${{ matrix.target }}
-          path: |
-            dist/*.exe
-            dist/*.zip
+          path: dist/*.exe
           if-no-files-found: error
       - name: Attach to GitHub release
         if: github.event_name == 'release'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event.release.tag_name }}
-          files: |
-            dist/*.exe
-            dist/*.zip
+          files: dist/*.exe
 
   # ---------- Signed build (SignPath Foundation), see CODE_SIGNING.md ----------
   # Runs in one job because the installers must be built from the signed Docsafe.exe.
@@ -116,9 +112,9 @@ jobs:
           wait-for-completion: true
           output-artifact-directory: dist/signed-app
 
-      # 2. Package the signed app into the installer, portable exe and zip, then sign the installers.
+      # 2. Package the signed app into the installer and portable exe, then sign the installers.
       - name: Package signed app
-        run: npx electron-builder --win nsis portable zip --x64 --publish never --prepackaged dist/signed-app
+        run: npx electron-builder --win nsis portable --x64 --publish never --prepackaged dist/signed-app
       - name: Collect installers for signing
         shell: pwsh
         run: |
@@ -148,17 +144,13 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Docsafe-windows
-          path: |
-            dist/*.exe
-            dist/*.zip
+          path: dist/*.exe
           if-no-files-found: error
       - name: Attach to GitHub release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event.release.tag_name }}
-          files: |
-            dist/*.exe
-            dist/*.zip
+          files: dist/*.exe
 
   virustotal:
     # Scans the release downloads and adds a report table to the release notes.
@@ -183,7 +175,7 @@ jobs:
           node-version: 22
       - name: Download release files
         if: env.VT_API_KEY != ''
-        run: gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir assets --pattern '*.exe' --pattern '*.zip'
+        run: gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir assets --pattern '*.exe'
       - name: Scan with VirusTotal
         if: env.VT_API_KEY != ''
         run: node scripts/virustotal.mjs assets/* > vt-report.md

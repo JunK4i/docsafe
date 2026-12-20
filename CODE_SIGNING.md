@@ -17,8 +17,6 @@ source code in this repository:
 - `Docsafe-<version>-win-x64-setup.exe`, the installer
 - `Docsafe-<version>-win-x64-portable.exe`, the portable app
 
-The `.zip` download contains the signed `Docsafe.exe`.
-
 Every signing request is started by the release workflow on GitHub-hosted runners and must be
 **manually approved** by an approver before it is signed. Nothing built on a personal computer is ever signed.
 

@@ -70,26 +70,34 @@ Docsafe saves a file at the exact pixel size and within the file-size limit, alo
 
 ## Install
 
-Docsafe runs on **Windows 10 and 11 (64-bit)**. Choose whichever download suits you from the
-[latest release](https://github.com/JunK4i/docsafe/releases/latest):
+Docsafe runs on **Windows 10 and 11 (64-bit)**. There are two downloads on the
+[latest release](https://github.com/JunK4i/docsafe/releases/latest). Both are the same app with the same
+features. They only differ in how it gets onto your PC:
 
-| Download | Best for |
-| --- | --- |
-| `Docsafe-<version>-win-x64-setup.exe` | Most people. Adds Docsafe to the Start menu with an uninstaller. |
-| `Docsafe-<version>-win-x64.zip` | No install, no admin rights. Unzip anywhere and run. |
-| `Docsafe-<version>-win-x64-portable.exe` | A single file you can keep on a USB stick. |
+| | **Setup** (recommended) | **Portable** |
+| --- | --- | --- |
+| File | `Docsafe-<version>-win-x64-setup.exe` | `Docsafe-<version>-win-x64-portable.exe` |
+| What it is | An installer that puts Docsafe on your PC | The whole app in one file. Nothing to install |
+| How you open it | From the Start menu, like any other app | Double-click the file wherever you saved it |
+| Starts up | Quickly | A few seconds slower, because it unpacks itself each time |
+| Admin rights | Not needed (installs just for your account) | Not needed |
+| Removing it | **Settings → Apps → Docsafe → Uninstall** | Delete the file |
+| Choose it if | You'll use Docsafe on this PC | You want to try it out, can't install apps, or want to carry it on a USB stick |
 
-### Installer
-1. Download the installer `.exe` from the latest release.
+Not sure? Pick **Setup**.
+
+### Setup
+1. Download `Docsafe-<version>-win-x64-setup.exe` from the latest release.
 2. Double-click it. If Windows shows **"Windows protected your PC"**, click **More info → Run anyway** (see the note below).
 3. Choose where to install, click **Install**, then open **Docsafe** from the Start menu.
 
-### Zip (no install)
-1. Download the `.zip` from the latest release.
-2. Right-click it → **Extract All…** and pick a folder, for example `Documents\Docsafe`.
-3. Open the folder and double-click **Docsafe.exe**. Pin it to the taskbar if you like.
+### Portable
+1. Download `Docsafe-<version>-win-x64-portable.exe` from the latest release.
+2. Move it somewhere you'll find it again, for example `Documents` or a USB stick.
+3. Double-click it to run Docsafe. If Windows shows **"Windows protected your PC"**, click **More info → Run anyway**.
 
-To uninstall the zip version, just delete the folder.
+To remove the portable version, delete the file. Windows also keeps a small Docsafe cache folder at
+`%APPDATA%\Docsafe`, which you can delete as well.
 
 > **About the SmartScreen warning:** current builds aren't code-signed yet, so Windows warns about them.
 > Docsafe has applied to [SignPath Foundation](https://signpath.org/) for free code signing, and releases will be
@@ -147,7 +155,7 @@ cd docsafe
 npm install
 npm start          # run the app
 npm test           # unit tests for every tool
-npm run dist:win   # build the installer, portable exe and zip into dist/ (run on Windows)
+npm run dist:win   # build the installer and portable exe into dist/ (run on Windows)
 ```
 
 End-to-end smoke test, which drives the real app:
