@@ -4,12 +4,14 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
-import { PDFDocument, StandardFonts } from 'pdf-lib';
+import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import JSZip from 'jszip';
 import { Document, Packer, Paragraph, HeadingLevel, TextRun } from 'docx';
 import mammoth from 'mammoth';
 import { mergePdfs, mergePages, splitPdf, compressPdf, imagesToPdf } from '../src/main/tools/pdf.mjs';
 import { compressImages } from '../src/main/tools/image.mjs';
-import { pdfToWord, wordToPdf, textItemsToParagraphs } from '../src/main/tools/convert.mjs';
+import { wordToPdf } from '../src/main/tools/convert.mjs';
+import { pdfToWord, pdfToDocxBytes, startPdfToWord, textItemsToParagraphs, wordFontName } from '../src/main/tools/pdf-to-word.mjs';
 import { parseRanges } from '../src/main/tools/util.mjs';
 
 let dir;
@@ -153,7 +155,7 @@ test('PDF to Word keeps headings and text', async () => {
   const f = await textPdf('letter.pdf', 2, ['First line of a paragraph that wraps', 'onto a second line.', '', '', 'A new paragraph.']);
   const [docx] = await pdfToWord({ files: [f], outDir: dir });
   const { value } = await mammoth.convertToHtml({ path: docx });
-  assert.match(value, /<h\d>Heading on page 1<\/h\d>/);
+  assert.match(value, /<h\d>(<strong>)?Heading on page 1(<\/strong>)?<\/h\d>/);
   assert.match(value, /First line of a paragraph that wraps onto a second line\./);
   assert.match(value, /<p>A new paragraph\.<\/p>/);
 });
@@ -181,4 +183,102 @@ test('textItemsToParagraphs joins hyphenated lines', () => {
   const it = (str, y) => ({ str, transform: [11, 0, 0, 11, 50, y], width: str.length * 5, fontName: 'f' });
   const paras = textItemsToParagraphs([it('An exam-', 700), it('ple line.', 686)]);
   assert.deepEqual(paras.map((p) => p.text), ['An example line.']);
+});
+
+// ---------- PDF to Word: styles, lists, tables, pictures, OCR ----------
+
+async function docxXml(bytes) {
+  return (await JSZip.loadAsync(bytes)).file('word/document.xml').async('string');
+}
+async function docxHtml(bytes) {
+  return (await mammoth.convertToHtml({ buffer: Buffer.from(bytes) })).value;
+}
+
+test('wordFontName maps PDF font names to Word fonts', () => {
+  assert.equal(wordFontName('ABCDEF+TimesNewRomanPS-BoldMT'), 'Times New Roman');
+  assert.equal(wordFontName('Helvetica-Oblique'), 'Arial');
+  assert.equal(wordFontName('BAAAAA+ArialMT'), 'Arial');
+  assert.equal(wordFontName('Calibri,Bold'), 'Calibri');
+  assert.equal(wordFontName('XYZABC+BookAntiqua-Italic'), 'Book Antiqua');
+  assert.equal(wordFontName('SomeNewFont-Regular'), 'Some New Font');
+});
+
+test('PDF to Word keeps fonts, colours, bold, italic and lists', async () => {
+  const doc = await PDFDocument.create();
+  const helv = await doc.embedFont(StandardFonts.Helvetica);
+  const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const times = await doc.embedFont(StandardFonts.TimesRomanItalic);
+  const page = doc.addPage([595, 842]);
+  page.drawText('Styled Title', { x: 50, y: 780, size: 24, font: bold, color: rgb(0.1, 0.2, 0.6) });
+  page.drawText('Plain start,', { x: 50, y: 740, size: 11, font: helv });
+  page.drawText('red words', { x: 112, y: 740, size: 11, font: helv, color: rgb(0.8, 0, 0) });
+  page.drawText('and italic.', { x: 165, y: 740, size: 11, font: times });
+  page.drawText('\u2022 First bullet', { x: 60, y: 710, size: 11, font: helv });
+  page.drawText('\u2022 Second bullet', { x: 60, y: 696, size: 11, font: helv });
+  page.drawText('1. First step', { x: 60, y: 670, size: 11, font: helv });
+  page.drawText('2. Second step', { x: 60, y: 656, size: 11, font: helv });
+  const bytes = await pdfToDocxBytes(await doc.save());
+  const xml = await docxXml(bytes);
+  const html = await docxHtml(bytes);
+  assert.match(xml, /w:color w:val="1A3399"\/>/i, 'title colour');
+  assert.match(xml, /w:color w:val="CC0000"\/>(?:(?!<\/w:r>).)*red words/, 'red run');
+  assert.match(xml, /Times New Roman(?:(?!<\/w:r>).)*<w:i\/>(?:(?!<\/w:r>).)*and italic/, 'italic Times run');
+  assert.match(xml, /w:ascii="Arial"/);
+  assert.match(html, /<h1><strong>Styled Title<\/strong><\/h1>/);
+  assert.match(html, /<ul><li>First bullet<\/li><li>Second bullet<\/li><\/ul>/);
+  assert.match(html, /<ol><li>First step<\/li><li>Second step<\/li><\/ol>/);
+});
+
+test('PDF to Word turns a ruled grid into a table', async () => {
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const page = doc.addPage([595, 842]);
+  page.drawText('Before the table.', { x: 50, y: 780, size: 11, font });
+  const xs = [50, 200, 350], ys = [760, 735, 710];
+  for (const y of ys) page.drawLine({ start: { x: xs[0], y }, end: { x: xs[2], y }, thickness: 0.75 });
+  for (const x of xs) page.drawLine({ start: { x, y: ys[0] }, end: { x, y: ys[2] }, thickness: 0.75 });
+  [['Name', 'Amount'], ['Rent', '1,000']].forEach((row, r) => row.forEach((t, c) => page.drawText(t, { x: xs[c] + 5, y: ys[r] - 17, size: 11, font })));
+  page.drawText('After the table.', { x: 50, y: 680, size: 11, font });
+  const html = await docxHtml(await pdfToDocxBytes(await doc.save()));
+  assert.match(html, /<p>Before the table\.<\/p><table><tr><td><p>Name<\/p><\/td><td><p>Amount<\/p><\/td><\/tr><tr><td><p>Rent<\/p><\/td><td><p>1,000<\/p><\/td><\/tr><\/table>(<p><\/p>)?<p>After the table\.<\/p>/);
+});
+
+test('PDF to Word puts photos and diagrams in as pictures', async () => {
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const page = doc.addPage([595, 842]);
+  page.drawText('A photo:', { x: 50, y: 780, size: 11, font });
+  const jpg = await doc.embedJpg(await fs.readFile(await photo('wpic.jpg', 300, 200)));
+  page.drawImage(jpg, { x: 50, y: 620, width: 150, height: 100 });
+  page.drawText('A diagram:', { x: 50, y: 590, size: 11, font });
+  page.drawCircle({ x: 100, y: 520, size: 30, borderWidth: 1, borderColor: rgb(0, 0, 0), color: rgb(0.8, 0.8, 1) });
+  page.drawLine({ start: { x: 130, y: 520 }, end: { x: 200, y: 520 }, thickness: 1 });
+  page.drawEllipse({ x: 240, y: 520, xScale: 40, yScale: 20, borderWidth: 1, borderColor: rgb(0, 0, 0) });
+  page.drawText('Label', { x: 225, y: 516, size: 10, font });
+  page.drawText('The end.', { x: 50, y: 450, size: 11, font });
+  const bytes = await doc.save();
+  const job = await startPdfToWord(bytes);
+  assert.deepEqual(job.needs.map((n) => n.index), [0]);
+  assert.equal(job.pages[0].regions.length, 2);
+  // Stand-in for the page rendering the app makes with pdf.js.
+  const raster = await sharp({ create: { width: 1653, height: 2339, channels: 3, background: '#ddeeff' } }).png().toBuffer();
+  const out = await pdfToDocxBytes(bytes, { rasters: new Map([[0, raster]]) });
+  const html = await docxHtml(out);
+  assert.equal((html.match(/<img /g) ?? []).length, 2);
+  assert.doesNotMatch(html, /Label/, 'diagram labels go into the picture');
+  assert.match(html, /<p>A photo:<\/p><p><img[^>]+><\/p><p>A diagram:<\/p><p><img[^>]+><\/p><p>The end\.<\/p>/);
+});
+
+test('PDF to Word reads scanned pages with OCR', async () => {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="1754"><rect width="100%" height="100%" fill="#fff"/>
+    <text x="150" y="200" font-family="Arial" font-size="64" font-weight="bold">Tenancy Notice</text>
+    <text x="150" y="320" font-family="Arial" font-size="34">Please return all keys to the agent.</text></svg>`;
+  const scan = path.join(dir, 'ocr-scan.png');
+  await sharp(Buffer.from(svg)).png().toFile(scan);
+  const [pdf] = await imagesToPdf({ files: [scan], outDir: dir, outName: 'ocr-scan', pageSize: 'image' });
+  const bytes = await fs.readFile(pdf);
+  const out = await pdfToDocxBytes(bytes, { rasters: new Map([[0, await fs.readFile(scan)]]) });
+  const html = await docxHtml(out);
+  assert.match(html, /<h1>Tenancy Notice<\/h1>/);
+  assert.match(html, /<p>Please return all keys to the agent\.<\/p>/);
 });

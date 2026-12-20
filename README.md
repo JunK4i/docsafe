@@ -66,7 +66,7 @@ Docsafe saves a file at the exact pixel size and within the file-size limit, alo
 ### 🔁 Convert
 | | |
 | --- | --- |
-| **PDF to Word** | Get an editable `.docx` with your text, headings and paragraphs. |
+| **PDF to Word** | Get an editable `.docx` that keeps fonts, sizes, colours, bold and italic, headings, bullet and numbered lists, ruled tables, photos and diagrams. Scanned pages are read with built-in, offline text recognition (OCR). Have Microsoft Word? [It converts even more faithfully](#best-pdf--word-results-use-microsoft-word). |
 | **Word to PDF** | Convert `.docx` instantly. If the free [LibreOffice](https://www.libreoffice.org/download/download-libreoffice/) is installed, Docsafe uses it automatically (still offline) for pixel-perfect layouts and to convert `.doc`, `.odt`, `.rtf`, PowerPoint and Excel files too. |
 | **PDF to images** | Save each page as PNG or JPG at screen, standard or print quality. |
 
@@ -124,6 +124,17 @@ Docsafe converts `.docx` on its own. For exact layouts, or for `.doc`, PowerPoin
 
 **[⬇ Download LibreOffice](https://www.libreoffice.org/download/download-libreoffice/)** (choose *Windows x86_64*, run the installer, then restart Docsafe).
 
+### Best PDF → Word results: use Microsoft Word
+If you have Microsoft Word (2013 or newer, including Microsoft 365), it gives the closest match to the
+original layout. Docsafe's own converter is the fallback for when Word isn't available.
+
+1. Open Word and choose **File › Open**, then pick the PDF.
+2. Word says it will convert the PDF into an editable Word document. Click **OK**.
+3. Check the result, then choose **File › Save As** and save it as a **Word Document (.docx)**.
+
+Complex pages may still need tidying in either tool. For scanned PDFs, try Docsafe too: its built-in
+text recognition may read more of the text.
+
 ## Privacy you can verify
 
 Not having a server is the whole point, so Docsafe enforces it in code:
@@ -145,14 +156,14 @@ signing, and the privacy policy.
 
 ## Known limitations
 
-- **PDF to Word** keeps text and structure but not complex layouts such as multi-column pages or text boxes.
-- **Scanned PDFs** have no text layer, so PDF to Word can't read them yet (OCR is on the roadmap).
+- **PDF to Word** flows text top to bottom, so multi-column pages and text boxes come out as single-column text. Tables are recognised when they have ruled lines; tables without lines come out as text. Diagrams and charts become pictures. For the closest match, [use Microsoft Word](#best-pdf--word-results-use-microsoft-word).
+- **Text recognition** for scanned pages reads English. Handwriting and low-quality scans may come out with mistakes.
 - **Passport photo** doesn't replace backgrounds, so take your photo against a plain white wall (most countries require white).
 - Password-protected PDFs need the password removed first.
 
 ## Roadmap
 
-- [ ] OCR for scanned PDFs (offline, with Tesseract)
+- [x] OCR for scanned PDFs (offline, with Tesseract)
 - [ ] Add or remove PDF passwords, and e-sign
 - [ ] Background removal for passport photos
 - [ ] macOS and Linux builds
@@ -184,7 +195,8 @@ npm run test:e2e
 [pdf-lib](https://github.com/Hopding/pdf-lib) (combine, split, build PDFs) ·
 [sharp](https://sharp.pixelplumbing.com/) (images and PDF image compression) ·
 [PDF.js](https://github.com/mozilla/pdf.js) (read and render PDFs) ·
-[mammoth](https://github.com/mwilliamson/mammoth.js) and [docx](https://github.com/dolanmiu/docx) (Word files)
+[mammoth](https://github.com/mwilliamson/mammoth.js) and [docx](https://github.com/dolanmiu/docx) (Word files) ·
+[tesseract.js](https://github.com/naptha/tesseract.js) (offline text recognition)
 
 ## License
 

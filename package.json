@@ -14,11 +14,13 @@
   },
   "dependencies": {
     "@napi-rs/canvas": "^1.2.1",
+    "@tesseract.js-data/eng": "^1.0.0",
     "docx": "^9.18.0",
     "mammoth": "^1.13.1",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^6.5.438",
-    "sharp": "^0.35.6"
+    "sharp": "^0.35.6",
+    "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
     "electron": "^45.8.2",
@@ -40,11 +42,27 @@
       "src/**/*",
       "build/icon.png",
       "package.json",
-      "!**/*.map"
+      "!**/*.map",
+      "!**/node_modules/tesseract.js-core/*.wasm.js",
+      "!**/node_modules/tesseract.js-core/*-lstm.{js,wasm}",
+      "!**/node_modules/@tesseract.js-data/eng/4.0.0/**"
     ],
     "asarUnpack": [
       "**/node_modules/sharp/**/*",
-      "**/node_modules/@img/**/*"
+      "**/node_modules/@img/**/*",
+      "**/node_modules/tesseract.js/**/*",
+      "**/node_modules/bmp-js/**/*",
+      "**/node_modules/idb-keyval/**/*",
+      "**/node_modules/is-url/**/*",
+      "**/node_modules/node-fetch/**/*",
+      "**/node_modules/whatwg-url/**/*",
+      "**/node_modules/tr46/**/*",
+      "**/node_modules/webidl-conversions/**/*",
+      "**/node_modules/regenerator-runtime/**/*",
+      "**/node_modules/tesseract.js-core/**/*",
+      "**/node_modules/wasm-feature-detect/**/*",
+      "**/node_modules/zlibjs/**/*",
+      "**/node_modules/@tesseract.js-data/**/*"
     ],
     "win": {
       "target": [

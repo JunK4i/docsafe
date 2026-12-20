@@ -5,7 +5,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { mergePdfs, mergePages, buildMergePages, buildSplit, splitPdf, compressPdf, imagesToPdf } from './tools/pdf.mjs';
 import { compressImages } from './tools/image.mjs';
-import { wordToPdf, pdfToWord, findLibreOffice } from './tools/convert.mjs';
+import { wordToPdf, findLibreOffice } from './tools/convert.mjs';
+import { pdfToWord, startPdfToWord, addPageImage, finishPdfToWord, cancelPdfToWord } from './tools/pdf-to-word.mjs';
 import { stem, writeUnique } from './tools/util.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -144,6 +145,34 @@ handle('run-tool', async (name, args) => {
   const tool = TOOLS[name];
   if (!tool) throw new Error(`Unknown tool ${name}`);
   return tool(args);
+});
+
+// PDF -> Word in steps: the main process reads the PDF, the window renders only the pages
+// that need a picture (pictures, diagrams, scans), and the main process builds the .docx.
+const wordJobs = new Map();
+let wordJobSeq = 0;
+handle('pdfword-start', async (file) => {
+  const job = await startPdfToWord(await fs.readFile(file));
+  const id = ++wordJobSeq;
+  wordJobs.set(id, { job, file });
+  return { id, numPages: job.numPages, needs: job.needs };
+});
+handle('pdfword-page', ({ id, index, image }) => {
+  const entry = wordJobs.get(id);
+  if (!entry) throw new Error('This conversion was cancelled');
+  return addPageImage(entry.job, index, Buffer.from(image));
+});
+handle('pdfword-finish', async ({ id, outDir }) => {
+  const entry = wordJobs.get(id);
+  if (!entry) throw new Error('This conversion was cancelled');
+  wordJobs.delete(id);
+  const bytes = await finishPdfToWord(entry.job);
+  return writeUnique(outDir, stem(entry.file), '.docx', bytes);
+});
+handle('pdfword-cancel', async (id) => {
+  const entry = wordJobs.get(id);
+  wordJobs.delete(id);
+  if (entry) await cancelPdfToWord(entry.job);
 });
 
 // Build results in memory, without saving, so the user can preview them first.

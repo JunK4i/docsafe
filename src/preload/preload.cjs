@@ -21,4 +21,10 @@ contextBridge.exposeInMainWorld('api', {
   openOfficialLink: (url) => call('open-official-link', url),
   openLibreOfficeDownload: () => call('open-libreoffice-download'),
   capabilities: () => call('capabilities'),
+  pdfWord: {
+    start: (file) => call('pdfword-start', file),
+    page: (id, index, image) => call('pdfword-page', { id, index, image }),
+    finish: (id, outDir) => call('pdfword-finish', { id, outDir }),
+    cancel: (id) => call('pdfword-cancel', id),
+  },
 });

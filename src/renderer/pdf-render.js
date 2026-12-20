@@ -5,6 +5,9 @@ const base = new URL('../../node_modules/pdfjs-dist/', import.meta.url).href;
 pdfjs.GlobalWorkerOptions.workerSrc = `${base}build/pdf.worker.mjs`;
 
 const MAX_SIDE = 10000; // keep canvases within what Chromium can allocate
+// Pages rendered to files use the 'print' intent: the default 'display' intent waits for
+// animation frames, which stop while the window is minimised or hidden behind others.
+const OFFSCREEN = 'print';
 
 function open(bytes) {
   return pdfjs.getDocument({
@@ -47,7 +50,7 @@ export async function renderPages(bytes, { dpi = 150, type = 'image/png', qualit
       const ctx = canvas.getContext('2d');
       ctx.fillStyle = '#fff';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
-      await page.render({ canvasContext: ctx, canvas, viewport }).promise;
+      await page.render({ canvasContext: ctx, canvas, viewport, intent: OFFSCREEN }).promise;
       out.push({ bytes: await canvasToBytes(canvas, type, quality), widthPt: unit.width, heightPt: unit.height });
       canvas.width = canvas.height = 0;
       page.cleanup();
@@ -56,6 +59,37 @@ export async function renderPages(bytes, { dpi = 150, type = 'image/png', qualit
     await task.destroy();
   }
   return out;
+}
+
+/**
+ * Render chosen pages one at a time, white background, PNG. list: [{ index, dpi }] (0-based).
+ * await onEach(index, bytes, position, total) runs before the next page is rendered,
+ * so only one page image is held at a time.
+ */
+export async function renderSelectedPages(bytes, list, onEach) {
+  const task = open(bytes);
+  const pdf = await task.promise;
+  try {
+    for (const [pos, { index, dpi }] of list.entries()) {
+      const page = await pdf.getPage(index + 1);
+      const unit = page.getViewport({ scale: 1 });
+      const scale = Math.min(dpi / 72, MAX_SIDE / Math.max(unit.width, unit.height));
+      const viewport = page.getViewport({ scale });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.ceil(viewport.width);
+      canvas.height = Math.ceil(viewport.height);
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      await page.render({ canvasContext: ctx, canvas, viewport, intent: OFFSCREEN }).promise;
+      const png = await canvasToBytes(canvas, 'image/png');
+      canvas.width = canvas.height = 0;
+      page.cleanup();
+      await onEach(index, png, pos + 1, list.length);
+    }
+  } finally {
+    await task.destroy();
+  }
 }
 
 /** Small JPEG thumbnails (as blob URLs) for every page, reported one by one via onThumb(index, url, total). */

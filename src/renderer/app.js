@@ -1,4 +1,4 @@
-import { renderPages } from './pdf-render.js';
+import { renderPages, renderSelectedPages } from './pdf-render.js';
 import { mountPassportEditor, PRESETS, SHEETS } from './passport.js';
 import { createArranger } from './arrange.js';
 import { openPreview } from './preview.js';
@@ -72,8 +72,8 @@ const TOOLS = [
   { group: 'Convert' },
   {
     id: 'pdfToWord', icon: 'W', title: 'PDF to Word',
-    desc: 'Turn a PDF into an editable Word file. Text, headings and paragraphs come across; complex layouts may need tidying.',
-    accept: 'pdf', exts: ['pdf'], multiple: true, options: [],
+    desc: 'Turn a PDF into an editable Word file, with fonts, headings, lists, tables and pictures. Scanned pages are read with built-in text recognition.',
+    accept: 'pdf', exts: ['pdf'], multiple: true, options: [], note: 'pdfWordNote',
   },
   {
     id: 'wordToPdf', icon: '⎙', title: 'Word to PDF',
@@ -264,6 +264,16 @@ function renderOptions() {
         : 'Handles .docx with headings, lists, tables and pictures. For exact layouts, or for .doc, PowerPoint and Excel files, install the free LibreOffice and this app will use it automatically, still fully offline. Restart Docsafe after installing.'),
       state.caps.libreOffice ? null : el('button', { class: 'secondary small', style: 'align-self:flex-start', onclick: () => window.api.openLibreOfficeDownload() }, 'Download LibreOffice (free)')));
   }
+  if (state.tool.note === 'pdfWordNote') {
+    fields.push(el('div', { class: 'field tip', style: 'grid-column: 1 / -1' },
+      el('label', {}, 'Have Microsoft Word? Use it for the closest match'),
+      el('div', { class: 'help' }, 'Word converts PDFs on your computer and keeps layouts most faithfully. Docsafe\'s converter is here for when Word isn\'t available.'),
+      el('ol', { class: 'steps' },
+        el('li', {}, 'Open Word, choose ', el('b', {}, 'File › Open'), ', and pick the PDF.'),
+        el('li', {}, 'When Word says it will convert the PDF into an editable document, click ', el('b', {}, 'OK'), '.'),
+        el('li', {}, 'Choose ', el('b', {}, 'File › Save As'), ' and save it as a ', el('b', {}, 'Word Document (.docx)'), '.')),
+      el('div', { class: 'help' }, 'Works in Word 2013 and newer, including Microsoft 365. For scanned PDFs, Docsafe\'s built-in text recognition may read more of the text.')));
+  }
   box.replaceChildren(...fields);
 }
 
@@ -294,6 +304,33 @@ async function runRendererTool(tool, files, opts, outDir) {
   return results;
 }
 
+async function runPdfToWord(files, outDir) {
+  const results = [];
+  for (const [fi, f] of files.entries()) {
+    const prefix = files.length > 1 ? `File ${fi + 1} of ${files.length}: ` : '';
+    setStatus(`${prefix}reading the PDF…`, false, true);
+    const job = await window.api.pdfWord.start(f.path);
+    try {
+      if (job.needs.length) {
+        const bytes = await window.api.readFile(f.path);
+        await renderSelectedPages(bytes, job.needs, async (index, png, pos, total) => {
+          const need = job.needs[pos - 1];
+          setStatus(need.ocr
+            ? `${prefix}reading the text on scanned page ${index + 1} of ${job.numPages} (${pos} of ${total})…`
+            : `${prefix}capturing pictures on page ${index + 1} of ${job.numPages}…`, false, true);
+          await window.api.pdfWord.page(job.id, index, png);
+        });
+      }
+      setStatus(`${prefix}writing the Word file…`, false, true);
+      results.push(await window.api.pdfWord.finish(job.id, outDir));
+    } catch (err) {
+      window.api.pdfWord.cancel(job.id).catch(() => {});
+      throw err;
+    }
+  }
+  return results;
+}
+
 async function run() {
   const { tool, opts, outDir } = state;
   const paths = state.files.map((f) => f.path);
@@ -310,6 +347,8 @@ async function run() {
       if (!state.editor) throw new Error('The photo is still loading');
       const images = await state.editor.export(opts.sheet, opts.cutLines, opts.preset);
       results = await window.api.saveImages({ outDir, base: baseName(paths[0]), images: images.map((i) => ({ ...i, ext: '.jpg' })) });
+    } else if (tool.id === 'pdfToWord') {
+      results = await runPdfToWord(state.files, outDir);
     } else if (tool.id === 'pdfToImages') {
       results = await runRendererTool(tool, state.files, opts, outDir);
     } else {
@@ -410,4 +449,4 @@ document.addEventListener('drop', (e) => {
 window.api.capabilities().then((caps) => { state.caps = caps; if (state.tool?.note) renderOptions(); });
 selectTool('merge');
 // Small hook for the end-to-end smoke test (scripts/e2e-smoke.mjs).
-window.__lfh = { addPaths, selectTool, preview, get arranger() { return state.arranger; } };
+window.__lfh = { addPaths, selectTool, preview, runPdfToWord, get arranger() { return state.arranger; } };
