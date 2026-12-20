@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import sharp from 'sharp';
-import { stem, writeUnique } from './util.mjs';
+import { decodeHeic, stem, writeUnique } from './util.mjs';
 
 /**
  * Compress photos.
@@ -45,12 +45,15 @@ async function encodeToTarget(input, { target, maxDim, keepMetadata, format, met
 export async function compressImages({ files, outDir, quality = 75, maxDim = 0, format = 'keep', keepMetadata = false, targetMB = 0 }) {
   const results = [];
   for (const file of files) {
-    const input = await fs.readFile(file);
-    const meta = await sharp(input, { failOn: 'none' }).metadata();
+    const original = await fs.readFile(file);
+    const { bytes: input, heic } = await decodeHeic(original);
+    let meta = await sharp(input, { failOn: 'none' }).metadata();
+    // "Keep format" can't write HEIC, so iPhone photos become JPEGs, which every app and website opens.
+    if (heic) meta = { ...meta, format: meta.hasAlpha ? 'png' : 'jpeg' };
     if (Number(targetMB) > 0) {
       const r = await encodeToTarget(input, { target: Number(targetMB) * 1024 * 1024, maxDim, keepMetadata, format, meta });
       const saved = await writeUnique(outDir, `${stem(file)}-compressed`, r.ext, r.bytes);
-      results.push({ path: saved, before: input.length, after: r.bytes.length, missedTarget: r.missedTarget });
+      results.push({ path: saved, before: original.length, after: r.bytes.length, missedTarget: r.missedTarget });
       continue;
     }
     let img = sharp(input, { failOn: 'none', animated: false }).rotate();
@@ -81,7 +84,7 @@ export async function compressImages({ files, outDir, quality = 75, maxDim = 0, 
     // location and camera metadata are really gone when the user asked for that.
     const bytes = await img.toBuffer();
     const saved = await writeUnique(outDir, `${stem(file)}-compressed`, ext, bytes);
-    results.push({ path: saved, before: input.length, after: bytes.length });
+    results.push({ path: saved, before: original.length, after: bytes.length });
   }
   return results;
 }

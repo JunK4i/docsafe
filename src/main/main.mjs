@@ -9,7 +9,7 @@ import { wordToPdf, findLibreOffice } from './tools/convert.mjs';
 import { pdfToWord, startPdfToWord, addPageImage, finishPdfToWord, cancelPdfToWord } from './tools/pdf-to-word.mjs';
 import { protectPdf, unlockPdf } from './tools/protect.mjs';
 import { signPdf } from './tools/sign.mjs';
-import { stem, writeUnique } from './tools/util.mjs';
+import { readImage, stem, writeUnique } from './tools/util.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const REPO_URL = 'https://github.com/JunK4i/docsafe';
@@ -80,8 +80,8 @@ async function htmlToPdf(html) {
 // ---------- IPC ----------
 const FILTERS = {
   pdf: [{ name: 'PDF', extensions: ['pdf'] }],
-  pdfOrImage: [{ name: 'PDF or image', extensions: ['pdf', 'jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'tif', 'tiff', 'heic', 'avif'] }],
-  image: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'tif', 'tiff', 'heic', 'avif'] }],
+  pdfOrImage: [{ name: 'PDF or image', extensions: ['pdf', 'jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'tif', 'tiff', 'heic', 'heif', 'avif'] }],
+  image: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'tif', 'tiff', 'heic', 'heif', 'avif'] }],
   office: [{ name: 'Documents', extensions: ['docx', 'doc', 'odt', 'rtf', 'pptx', 'ppt', 'xlsx', 'xls', 'odp', 'ods', 'txt'] }],
 };
 
@@ -207,7 +207,7 @@ handle('save-images', async ({ outDir, base, images }) => {
 // Decode any supported photo (including HEIC) to an upright JPEG the UI can draw
 // (or a PNG, which keeps transparency, e.g. for signature pictures).
 handle('image-preview', async (p, { png = false, max = 4000 } = {}) => {
-  const img = sharp(await fs.readFile(p), { failOn: 'none' })
+  const img = sharp(await readImage(p), { failOn: 'none' })
     .rotate()
     .resize({ width: max, height: max, fit: 'inside', withoutEnlargement: true });
   const buf = await (png ? img.png() : img.jpeg({ quality: 95 })).toBuffer();

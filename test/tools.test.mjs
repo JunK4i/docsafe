@@ -12,7 +12,7 @@ import { mergePdfs, mergePages, splitPdf, compressPdf, imagesToPdf } from '../sr
 import { compressImages } from '../src/main/tools/image.mjs';
 import { wordToPdf } from '../src/main/tools/convert.mjs';
 import { pdfToWord, pdfToDocxBytes, startPdfToWord, textItemsToParagraphs, wordFontName } from '../src/main/tools/pdf-to-word.mjs';
-import { parseRanges } from '../src/main/tools/util.mjs';
+import { parseRanges, readImage } from '../src/main/tools/util.mjs';
 import { protectPdf, unlockPdf, protectPdfBytes, unlockPdfBytes, isEncrypted } from '../src/main/tools/protect.mjs';
 import { signPdf, signPdfBytes } from '../src/main/tools/sign.mjs';
 import { segmentPerson } from '../src/main/tools/segment.mjs';
@@ -135,6 +135,33 @@ test('compress photo to a target size', async () => {
   const f = await photo('tgtphoto.jpg', 4000, 3000);
   const [res] = await compressImages({ files: [f], outDir: dir, targetMB: 0.2 });
   assert.ok(res.after <= 0.2 * 1024 * 1024 && !res.missedTarget, `got ${res.after}`);
+});
+
+// An HEVC-compressed HEIC, as iPhones save photos: 120x80, red on the left, green at the bottom.
+const HEIC = path.join(import.meta.dirname, 'fixtures', 'iphone.heic');
+
+test('iPhone HEIC photos are decoded on every platform', async () => {
+  const img = sharp(await readImage(HEIC));
+  const meta = await img.metadata();
+  assert.deepEqual([meta.format, meta.width, meta.height, meta.hasAlpha], ['png', 120, 80, false]);
+  const { data } = await img.raw().toBuffer({ resolveWithObject: true });
+  const px = (x, y) => [...data.subarray((y * 120 + x) * 3, (y * 120 + x) * 3 + 3)];
+  assert.ok(px(10, 10)[0] > 180 && px(110, 10)[0] < 80, 'left half is red');
+  assert.ok(px(10, 70)[1] > 160 && px(10, 10)[1] < 90, 'bottom half is green');
+});
+
+test('iPhone HEIC photos: compress to JPEG, and into a PDF', async () => {
+  const heic = path.join(dir, 'IMG_0001.HEIC');
+  await fs.copyFile(HEIC, heic);
+  const [kept] = await compressImages({ files: [heic], outDir: dir });
+  assert.match(kept.path, /\.jpg$/);
+  assert.equal((await sharp(kept.path).metadata()).width, 120);
+  const [target] = await compressImages({ files: [heic], outDir: dir, targetMB: 0.5 });
+  assert.match(target.path, /\.jpg$/);
+  const [pdf] = await imagesToPdf({ files: [heic], outDir: dir });
+  assert.equal(await pageCount(pdf), 1);
+  const [merged] = await mergePdfs({ files: [heic, await textPdf('afterheic.pdf', 1)], outDir: dir });
+  assert.equal(await pageCount(merged), 2);
 });
 
 test('compress a text-only PDF never grows it', async () => {

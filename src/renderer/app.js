@@ -4,7 +4,7 @@ import { mountSignEditor } from './sign.js';
 import { createArranger } from './arrange.js';
 import { openPreview } from './preview.js';
 
-const IMAGE_EXT = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'tif', 'tiff', 'heic', 'avif'];
+const IMAGE_EXT = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'tif', 'tiff', 'heic', 'heif', 'avif'];
 const OFFICE_EXT = ['docx', 'doc', 'odt', 'rtf', 'pptx', 'ppt', 'xlsx', 'xls', 'odp', 'ods', 'txt'];
 
 const TOOLS = [

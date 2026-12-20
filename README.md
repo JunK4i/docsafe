@@ -27,6 +27,13 @@
 
 <p align="center"><a href="https://github.com/JunK4i/docsafe/releases/download/v0.2.0/docsafe-30s-landscape.mp4"><b>▶ Watch the 30-second demo</b></a> (MP4, 37 MB)</p>
 
+> [!WARNING]
+> **On a Mac? macOS will block Docsafe the first time you open it.** The Mac version isn't notarized by Apple yet,
+> so macOS says it *can't verify* the app. This is expected and you only need to get past it once: open
+> **System Settings › Privacy & Security**, scroll down, click **Open Anyway** next to the Docsafe message, then
+> click **Open**. Apple explains these steps in **[Open apps safely on your Mac](https://support.apple.com/en-sg/102445)**.
+> See [Install on macOS](#macos) for details.
+
 ---
 
 ## Why Docsafe?
@@ -60,10 +67,11 @@ behind a company firewall, or with the Wi-Fi switched off.
 ### 🖼️ Photo tools
 | | |
 | --- | --- |
-| **Compress photos** | Make photos small enough for email and upload forms. Resize, set quality, convert to JPG, WebP or PNG, or just enter a target size and let Docsafe pick the best quality that fits. Works with iPhone HEIC photos. |
+| **Compress photos** | Make photos small enough for email and upload forms. Resize, set quality, convert to JPG, WebP or PNG, or just enter a target size and let Docsafe pick the best quality that fits. iPhone photos come out as JPGs that any website accepts. |
 | **Removes hidden data** | GPS location and camera details are stripped by default, so a photo doesn't reveal where you live. |
 | **Passport photo** | Crop a photo to your country's official size with on-screen head and chin guides, and see that country's requirements as you go. Saves the exact online upload file, a 300 dpi print photo, plus a 4×6 in (or A4) print sheet with cut lines. Print it at any photo kiosk for a fraction of a studio's price. Optionally replace the background with plain white or light grey (or the colour your country asks for): a portrait-matting model bundled with the app finds you in the photo, on your computer. |
-| **Photos to PDF** | Turn receipts, IDs or whiteboard shots into one tidy PDF, one photo per page. Fit them on A4 pages with margins, or keep each page the size of its photo. Works with iPhone HEIC photos. |
+| **Photos to PDF** | Turn receipts, IDs or whiteboard shots into one tidy PDF, one photo per page. Fit them on A4 pages with margins, or keep each page the size of its photo. |
+| **iPhone and iPad photos** | Every photo tool opens the HEIC photos iPhones and iPads take, on Windows, Mac and Linux, with nothing extra to install. Use them as they are, or turn them into JPGs that any website or app accepts. |
 
 Countries included, each with its official requirements, tips and a link to the government source:
 **Singapore** (ICA online file at exactly 400×514 px), **Malaysia**, **United Kingdom**, **United States** (2×2 in, 1200×1200 px under 240 KB),
@@ -129,13 +137,21 @@ To remove the portable version, delete the file. Windows also keeps a small Docs
 > Actions and [scanned by VirusTotal](#virus-scans).
 
 ### macOS
+
+> [!IMPORTANT]
+> **macOS blocks Docsafe the first time you open it. That's expected.** Mac builds aren't notarized by Apple yet
+> (notarization needs a paid Apple developer account), so macOS shows *"Apple could not verify Docsafe is free of
+> malware"*. Follow step 4 below once and it opens normally from then on. Apple's own guide:
+> **[Open apps safely on your Mac](https://support.apple.com/en-sg/102445)**. Every release is built in the open from this repository by
+> GitHub Actions, so you can check exactly what you're running.
+
 1. Download the `.dmg` for your Mac from the latest release and open it.
 2. Drag **Docsafe** into the **Applications** folder.
-3. Open Docsafe from Applications. Mac builds aren't notarized by Apple yet, so the first time macOS says it
-   *can't verify* Docsafe. Click **Done**, open **System Settings › Privacy & Security**, scroll down and click
-   **Open Anyway** next to the Docsafe message, then confirm. You only need to do this once.
+3. Open Docsafe from Applications. macOS shows the warning above: click **Done**.
+4. Open **System Settings › Privacy & Security**, scroll down to **Security**, and click **Open Anyway** next to
+   *"Docsafe" was blocked*. Enter your Mac password if asked, then click **Open**.
 
-If macOS instead says Docsafe *is damaged*, it is the same missing notarization. Run this once in Terminal, then open it again:
+If macOS instead says Docsafe *is damaged and can't be opened*, it is the same missing notarization. Run this once in Terminal, then open it again:
 
 ```bash
 xattr -dr com.apple.quarantine /Applications/Docsafe.app
@@ -259,7 +275,8 @@ npm run test:e2e
 [mammoth](https://github.com/mwilliamson/mammoth.js) and [docx](https://github.com/dolanmiu/docx) (Word files) ·
 [tesseract.js](https://github.com/naptha/tesseract.js) (offline text recognition) ·
 [qpdf](https://github.com/qpdf/qpdf) via [qpdf-wasm](https://github.com/neslinesli93/qpdf-wasm) (PDF passwords) ·
-[ONNX Runtime Web](https://onnxruntime.ai/) and [MODNet](https://github.com/ZHKKKe/MODNet) (passport photo backgrounds)
+[ONNX Runtime Web](https://onnxruntime.ai/) and [MODNet](https://github.com/ZHKKKe/MODNet) (passport photo backgrounds) ·
+[libheif](https://github.com/strukturag/libheif) via [heic-decode](https://github.com/catdad-experiments/heic-decode) (iPhone HEIC photos)
 
 ### Bundled model size
 The passport background tool uses MODNet, a portrait-matting model (Apache-2.0), stored at
