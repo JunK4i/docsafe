@@ -19,6 +19,7 @@
     "@neslinesli93/qpdf-wasm": "^0.3.1",
     "@tesseract.js-data/eng": "^1.0.0",
     "docx": "^9.18.0",
+    "heic-decode": "^2.1.0",
     "mammoth": "^1.13.1",
     "onnxruntime-web": "^1.31.1",
     "pdf-lib": "^1.17.1",
@@ -51,7 +52,8 @@
       "!**/node_modules/tesseract.js-core/*-lstm.{js,wasm}",
       "!**/node_modules/@tesseract.js-data/eng/4.0.0/**",
       "!**/node_modules/onnxruntime-web/dist/!(ort.node.min.mjs|ort.node.min.js|ort-wasm-simd-threaded.mjs|ort-wasm-simd-threaded.wasm)",
-      "!**/node_modules/onnxruntime-web/{docs,lib}/**"
+      "!**/node_modules/onnxruntime-web/{docs,lib}/**",
+      "!**/node_modules/libheif-js/{libheif,libheif-wasm/libheif.js,libheif-wasm/libheif.wasm,libheif-wasm/libheif-bundle.mjs}"
     ],
     "asarUnpack": [
       "**/node_modules/sharp/**/*",

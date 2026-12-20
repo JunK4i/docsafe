@@ -2,9 +2,9 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import sharp from 'sharp';
 import { PDFDocument, degrees } from 'pdf-lib';
-import { parseRanges, stem, writeUnique } from './util.mjs';
+import { parseRanges, readImage, stem, writeUnique } from './util.mjs';
 
-const IMAGE_EXT = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp', '.tif', '.tiff', '.heic', '.avif']);
+const IMAGE_EXT = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp', '.tif', '.tiff', '.heic', '.heif', '.avif']);
 
 export async function loadPdf(bytes, filePath) {
   try {
@@ -19,7 +19,7 @@ export async function loadPdf(bytes, filePath) {
 
 /** Add an image file to `doc` as a page sized to the image (or fitted to A4). */
 async function addImagePage(doc, filePath, { fitA4 = false } = {}) {
-  const input = await fs.readFile(filePath);
+  const input = await readImage(filePath);
   const img = sharp(input, { failOn: 'none' }).rotate(); // honour EXIF orientation
   const meta = await img.metadata();
   let embedded;

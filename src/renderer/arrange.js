@@ -2,7 +2,7 @@
 // drag into a new order, rotate or remove. Thumbnails are rendered locally with pdf.js.
 import { renderThumbnails } from './pdf-render.js';
 
-const isImage = (p) => /\.(jpe?g|png|webp|gif|bmp|tiff?|heic|avif)$/i.test(p);
+const isImage = (p) => /\.(jpe?g|png|webp|gif|bmp|tiff?|heic|heif|avif)$/i.test(p);
 const fileName = (p) => p.slice(Math.max(p.lastIndexOf('\\'), p.lastIndexOf('/')) + 1);
 const COLORS = ['#2f6fed', '#12805c', '#c2410c', '#7c3aed', '#be185d', '#0e7490', '#a16207', '#4d7c0f'];
 
